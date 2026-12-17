@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validateBody } from "../../middleware/validate.js";
+import { createReview, getDoctorReviews } from "./review.controller.js";
+import { createReviewSchema } from "./review.schemas.js";
+const router = Router();
+router.get("/doctor/:doctorId", getDoctorReviews);
+router.post("/", authenticate, authorize("PATIENT"), validateBody(createReviewSchema), createReview);
+export const reviewRoutes = router;
