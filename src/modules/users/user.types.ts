@@ -10,22 +10,11 @@ export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 
 export const ACCOUNT_STATUSES = {
   ACTIVE: "ACTIVE",
-  PENDING: "PENDING",
   SUSPENDED: "SUSPENDED",
 } as const;
 
 export type AccountStatus =
   (typeof ACCOUNT_STATUSES)[keyof typeof ACCOUNT_STATUSES];
-
-export const DOCTOR_VERIFICATION_STATUSES = {
-  NOT_APPLICABLE: "NOT_APPLICABLE",
-  PENDING: "PENDING",
-  APPROVED: "APPROVED",
-  REJECTED: "REJECTED",
-} as const;
-
-export type DoctorVerificationStatus =
-  (typeof DOCTOR_VERIFICATION_STATUSES)[keyof typeof DOCTOR_VERIFICATION_STATUSES];
 
 export interface UserDocument {
   _id: ObjectId;
@@ -34,35 +23,35 @@ export interface UserDocument {
   passwordHash: string;
   role: UserRole;
   accountStatus: AccountStatus;
-  emailVerified: boolean;
-  doctorVerificationStatus: DoctorVerificationStatus;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  lastLoginAt: Date | null;
 }
 
 export type NewUser = Omit<UserDocument, "_id">;
 
-export type PublicUser = Pick<
-  UserDocument,
-  | "_id"
-  | "name"
-  | "email"
-  | "role"
-  | "accountStatus"
-  | "emailVerified"
-  | "doctorVerificationStatus"
-  | "createdAt"
-  | "updatedAt"
->;
+export interface AuthenticatedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+}
+
+export type PublicUser = AuthenticatedUser & {
+  emailVerifiedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 export const toPublicUser = (user: UserDocument): PublicUser => ({
-  _id: user._id,
+  id: user._id.toString(),
   name: user.name,
   email: user.email,
   role: user.role,
   accountStatus: user.accountStatus,
-  emailVerified: user.emailVerified,
-  doctorVerificationStatus: user.doctorVerificationStatus,
+  emailVerifiedAt: user.emailVerifiedAt,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
