@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { insertClinic, listClinics, updateClinic } from "./clinic.repository.js";
 import { toPublicClinic } from "./clinic.types.js";
 
@@ -29,9 +30,9 @@ export const createClinic = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const patchClinic = asyncHandler(async (req: Request, res: Response) => {
-  if (!ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid clinic id");
+  const clinicId = getRouteParam(req.params.id);\n  if (!clinicId || !ObjectId.isValid(clinicId)) throw new AppError(400, "Invalid clinic id");
   const clinic = await updateClinic(
-    new ObjectId(req.params.id),
+    new ObjectId(clinicId),
     req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; isActive?: boolean }
   );
   if (!clinic) throw new AppError(404, "Clinic not found");
