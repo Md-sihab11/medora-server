@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
 import type { SlotDocument } from "./availability.types.js";
@@ -51,9 +52,9 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
 });
 
 export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid slot request");
+  const slotParam = getRouteParam(req.params.id);\n  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
-  const slotId = new ObjectId(req.params.id);
+  const slotId = new ObjectId(slotParam);
   const current = await getSlotsCollection().findOne({ _id: slotId, doctorId: doctor._id, status: "AVAILABLE", startAt: { $gt: new Date() } });
   if (!current) throw new AppError(404, "Future available slot not found");
   const body = req.body as { startAt?: string; endAt?: string };
@@ -76,9 +77,9 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
 });
 
 export const removeDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid slot request");
+  const slotParam = getRouteParam(req.params.id);\n  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
-  const removed = await deleteAvailableSlot(new ObjectId(req.params.id), doctor._id);
+  const removed = await deleteAvailableSlot(new ObjectId(slotParam), doctor._id);
   if (!removed) throw new AppError(404, "Future available slot not found");
   sendResponse(res, 200, { success: true, message: "Availability slot deleted" });
 });
