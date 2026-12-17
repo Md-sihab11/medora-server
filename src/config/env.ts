@@ -20,6 +20,7 @@ const envSchema = z.object({
     JWT_EXPIRES_IN: z.string().default("7d"),
 
     CLIENT_URL: z.string().url(),
+    GOOGLE_API_KEY: z.string().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
