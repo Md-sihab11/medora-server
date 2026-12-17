@@ -7,6 +7,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { globalErrorHandler } from "./middleware/error-handler.js";
 
 import { env } from "./config/env.js";
+import { authRoutes } from "./modules/auth/index.js";
 
 const app = express();
 
@@ -22,6 +23,8 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+app.use("/api/auth", authRoutes);
 
 app.get("/", (_req, res) => {
     res.status(200).json({
