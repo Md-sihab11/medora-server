@@ -11,15 +11,13 @@ import type { LoginInput, RegisterInput } from "./auth.schemas.js";
 
 const BCRYPT_ROUNDS = 12;
 
-const createToken = (userId: string): string =>
-  jwt.sign(
-    { sub: userId },
-    env.JWT_SECRET,
-    {
-      expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
-      algorithm: "HS256",
-    }
-  );
+const createToken = (userId: string): string => {
+  const options: SignOptions = {
+    expiresIn: env.JWT_EXPIRES_IN as NonNullable<SignOptions["expiresIn"]>,
+    algorithm: "HS256",
+  };
+  return jwt.sign({ sub: userId }, env.JWT_SECRET, options);
+};
 
 export interface AuthResult {
   token: string;
