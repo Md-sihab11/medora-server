@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { findAppointmentById } from "../appointments/appointment.repository.js";
 import { findDoctorById } from "../doctors/doctor.repository.js";
 import { getDoctorRating, insertReview, listDoctorReviews } from "./review.repository.js";
@@ -24,8 +25,8 @@ export const createReview = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const getDoctorReviews = asyncHandler(async (req: Request, res: Response) => {
-  if (!ObjectId.isValid(req.params.doctorId ?? "")) throw new AppError(400, "Invalid doctor id");
-  const doctorId = new ObjectId(req.params.doctorId);
+  const doctorParam = getRouteParam(req.params.doctorId);\n  if (!doctorParam || !ObjectId.isValid(doctorParam)) throw new AppError(400, "Invalid doctor id");
+  const doctorId = new ObjectId(doctorParam);
   const doctor = await findDoctorById(doctorId);
   if (!doctor || doctor.verificationStatus !== "APPROVED") throw new AppError(404, "Doctor not found");
   const [reviews, rating] = await Promise.all([listDoctorReviews(doctorId), getDoctorRating(doctorId)]);
