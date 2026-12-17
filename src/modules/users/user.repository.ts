@@ -1,5 +1,5 @@
 
-import type { Collection, ObjectId, OptionalId } from "mongodb";
+import type { Collection, ObjectId } from "mongodb";
 
 import { getDatabase } from "../../config/database.js";
 import type { NewUser, UserDocument } from "./user.types.js";
@@ -38,9 +38,7 @@ export const findUserById = async (
 export const insertUser = async (
   user: NewUser
 ): Promise<UserDocument["_id"]> => {
-  const result = await getUsersCollection().insertOne(
-    user as OptionalId<UserDocument>
-  );
+  const result = await getUsersCollection().insertOne(user);
 
   return result.insertedId;
 };
