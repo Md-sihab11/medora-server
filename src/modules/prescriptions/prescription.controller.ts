@@ -6,6 +6,7 @@ import { sendResponse } from "../../lib/api-response.js";
 import { findAppointmentById } from "../appointments/appointment.repository.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
 import { findPrescriptionByAppointment, insertPrescription, listPrescriptionsForPatient } from "./prescription.repository.js";
+import type { PrescriptionDocument } from "./prescription.types.js";
 
 export const createPrescription = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
@@ -17,7 +18,7 @@ export const createPrescription = asyncHandler(async (req: Request, res: Respons
   if (appointment.status !== "COMPLETED") throw new AppError(409, "Prescription can be created only for completed appointments");
   if (await findPrescriptionByAppointment(appointmentId)) throw new AppError(409, "A prescription already exists for this appointment");
   const now = new Date();
-  let prescription;
+  let prescription: PrescriptionDocument;
   try {
     prescription = await insertPrescription({ appointmentId, patientId: appointment.patientId, doctorId: doctor._id, diagnosisNotes: input.diagnosisNotes, medicines: input.medicines, advice: input.advice, createdAt: now, updatedAt: now });
   } catch (error) {
