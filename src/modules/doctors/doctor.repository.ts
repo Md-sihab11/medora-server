@@ -22,12 +22,41 @@ export const insertDoctor = async (input: NewDoctor): Promise<DoctorDocument> =>
 };
 export const listPendingDoctors = (): Promise<DoctorDocument[]> =>
   getDoctorsCollection().find({ verificationStatus: "PENDING_REVIEW" }).sort({ createdAt: 1 }).toArray();
-export const listApprovedDoctors = (filter: { departmentId?: ObjectId; clinicId?: ObjectId }): Promise<DoctorDocument[]> => {
+export interface DoctorSearchFilter {
+  departmentId?: ObjectId;
+  clinicId?: ObjectId;
+  userIds?: ObjectId[];
+  minFee?: number;
+  maxFee?: number;
+  minExperience?: number;
+  sort?: "fee-low" | "fee-high" | "experience" | "newest";
+  skip?: number;
+  limit?: number;
+}
+const buildDoctorSearchQuery = (filter: DoctorSearchFilter): Filter<DoctorDocument> => {
   const query: Filter<DoctorDocument> = { verificationStatus: "APPROVED" };
   if (filter.departmentId) query.departmentId = filter.departmentId;
   if (filter.clinicId) query.clinicIds = filter.clinicId;
-  return getDoctorsCollection().find(query).sort({ createdAt: -1 }).toArray();
+  if (filter.userIds) query.userId = { $in: filter.userIds };
+  if (filter.minFee !== undefined || filter.maxFee !== undefined) {
+    const fee: { $gte?: number; $lte?: number } = {};
+    if (filter.minFee !== undefined) fee.$gte = filter.minFee;
+    if (filter.maxFee !== undefined) fee.$lte = filter.maxFee;
+    query.consultationFee = fee;
+  }
+  if (filter.minExperience !== undefined) query.experienceYears = { $gte: filter.minExperience };
+  return query;
 };
+export const listApprovedDoctors = (filter: DoctorSearchFilter): Promise<DoctorDocument[]> => {
+  const sort = filter.sort === "fee-low" ? { consultationFee: 1 as const }
+    : filter.sort === "fee-high" ? { consultationFee: -1 as const }
+    : filter.sort === "experience" ? { experienceYears: -1 as const }
+    : { createdAt: -1 as const };
+  return getDoctorsCollection().find(buildDoctorSearchQuery(filter))
+    .sort(sort).skip(filter.skip ?? 0).limit(filter.limit ?? 20).toArray();
+};
+export const countApprovedDoctors = (filter: DoctorSearchFilter): Promise<number> =>
+  getDoctorsCollection().countDocuments(buildDoctorSearchQuery(filter));
 export const updateDoctorReview = async (
   id: ObjectId,
   status: "APPROVED" | "REJECTED",
