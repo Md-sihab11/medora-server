@@ -4,7 +4,7 @@ import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { getDepartmentsCollection } from "../departments/department.repository.js";
 import { getUsersCollection } from "../users/user.repository.js";
 import type { ApplyDoctorInput } from "./doctor.service-types.js";
-import { findDoctorByUserId, insertDoctor, reviewDoctor } from "./doctor.repository.js";
+import { findDoctorByUserId, insertDoctor, updateDoctorReview } from "./doctor.repository.js";
 import type { DoctorDocument } from "./doctor.types.js";
 
 export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Promise<DoctorDocument> => {
@@ -41,7 +41,7 @@ export const reviewDoctorApplication = async (
   doctorId: string, reviewerId: string, status: "APPROVED" | "REJECTED", note: string | null
 ): Promise<DoctorDocument> => {
   if (!ObjectId.isValid(doctorId)) throw new AppError(400, "Invalid doctor id");
-  const current = await reviewDoctor(new ObjectId(doctorId), status, new ObjectId(reviewerId), note);
+  const current = await updateDoctorReview(new ObjectId(doctorId), status, new ObjectId(reviewerId), note);
   if (!current) throw new AppError(404, "Pending doctor application not found");
   return current;
 };
