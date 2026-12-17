@@ -18,3 +18,23 @@ export const listAvailableSlots = (filter: { doctorId?: ObjectId; clinicId?: Obj
 };
 export const listDoctorSlots = (doctorId: ObjectId): Promise<SlotDocument[]> =>
   getSlotsCollection().find({ doctorId }).sort({ startAt: 1 }).toArray();
+
+export const updateSlot = async (
+  id: ObjectId,
+  doctorId: ObjectId,
+  changes: Pick<SlotDocument, "startAt" | "endAt">
+): Promise<SlotDocument | null> => {
+  const result = await getSlotsCollection().updateOne(
+    { _id: id, doctorId, status: "AVAILABLE", startAt: { $gt: new Date() } },
+    { $set: { ...changes, updatedAt: new Date() } }
+  );
+  if (result.matchedCount === 0) return null;
+  return getSlotsCollection().findOne({ _id: id });
+};
+
+export const deleteAvailableSlot = async (id: ObjectId, doctorId: ObjectId): Promise<boolean> => {
+  const result = await getSlotsCollection().deleteOne({
+    _id: id, doctorId, status: "AVAILABLE", startAt: { $gt: new Date() },
+  });
+  return result.deletedCount === 1;
+};
