@@ -1,4 +1,4 @@
-import type { Collection, Filter, ObjectId } from "mongodb";
+import { ObjectId, type Collection, type Filter } from "mongodb";
 import { getDatabase } from "../../config/database.js";
 import type { DoctorDocument, NewDoctor } from "./doctor.types.js";
 
