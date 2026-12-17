@@ -11,6 +11,7 @@ import { authRoutes } from "./modules/auth/index.js";
 import { userRoutes } from "./modules/users/index.js";
 import { departmentRoutes } from "./modules/departments/index.js";
 import { clinicRoutes } from "./modules/clinics/index.js";
+import { doctorRoutes, adminDoctorRoutes } from "./modules/doctors/index.js";
 
 const app = express();
 
@@ -31,6 +32,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/clinics", clinicRoutes);
+app.use("/api/doctors", doctorRoutes);
+app.use("/api/admin/doctors", adminDoctorRoutes);
 
 
 app.get("/", (_req, res) => {
