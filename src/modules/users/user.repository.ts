@@ -1,4 +1,6 @@
-import type { Collection, OptionalId } from "mongodb";
+
+import type { Collection, ObjectId, OptionalId } from "mongodb";
+
 import { getDatabase } from "../../config/database.js";
 import type { NewUser, UserDocument } from "./user.types.js";
 
@@ -24,11 +26,14 @@ export const ensureUserIndexes = async (): Promise<void> => {
 export const findUserByEmail = async (
   email: string
 ): Promise<UserDocument | null> =>
-  getUsersCollection().findOne({ email: email.trim().toLowerCase() });
+  getUsersCollection().findOne({
+    email: email.trim().toLowerCase(),
+  });
 
 export const findUserById = async (
   id: UserDocument["_id"]
-): Promise<UserDocument | null> => getUsersCollection().findOne({ _id: id });
+): Promise<UserDocument | null> =>
+  getUsersCollection().findOne({ _id: id });
 
 export const insertUser = async (
   user: NewUser
@@ -36,6 +41,7 @@ export const insertUser = async (
   const result = await getUsersCollection().insertOne(
     user as OptionalId<UserDocument>
   );
+
   return result.insertedId;
 };
 
@@ -45,6 +51,32 @@ export const updateLastLogin = async (
 ): Promise<void> => {
   await getUsersCollection().updateOne(
     { _id: id },
-    { $set: { lastLoginAt: loggedInAt, updatedAt: loggedInAt } }
+    {
+      $set: {
+        lastLoginAt: loggedInAt,
+        updatedAt: loggedInAt,
+      },
+    }
   );
+};
+
+export const updateUserProfile = async (
+  userId: ObjectId,
+  name: string
+): Promise<UserDocument | null> => {
+  const result = await getUsersCollection().updateOne(
+    { _id: userId },
+    {
+      $set: {
+        name,
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  if (result.matchedCount === 0) {
+    return null;
+  }
+
+  return findUserById(userId);
 };
