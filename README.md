@@ -17,7 +17,8 @@ Medora is a modular-monolith healthcare and telemedicine API built with Express 
 2. Copy `.env.example` to `.env` and fill in MongoDB, JWT, and client settings.
 3. Start development server: `npm run dev`
 4. Build: `npm run build`
-5. Run schema tests: `npm test`\n6. To create the first Admin account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run `npm run admin:seed`. The seed command refuses to overwrite an existing email.
+5. Run schema tests: `npm test`
+6. To create the first Admin account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run `npm run admin:seed`. The seed command refuses to overwrite an existing email.
 
 ## Environment
 
