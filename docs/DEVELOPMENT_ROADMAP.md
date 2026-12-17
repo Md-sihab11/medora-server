@@ -118,7 +118,9 @@ These features require separate design before implementation.
 
 ## Phase 06 – User, Doctor & Clinic Management
 
-**Status: NOT STARTED**
+**Status: DESIGN DOCUMENTED – implementation not started**
+
+- [x] Define backend-only scope, collections, access rules and API contracts in `docs/PHASE_06_USER_DOCTOR_CLINIC.md`
 
 - [ ] User profile management.
 - [ ] Doctor application and profile.
@@ -240,6 +242,6 @@ These features require separate design before implementation.
 | Phase 05 implementation | Not started |
 | Next action | Review and approve Phase 05 design |
 
-**Current implementation note:** Phase 05 code has been committed to the default branch. Local TypeScript build, API integration tests, cookie behavior and protected-route tests are still pending. Do not treat the phase as complete until those checks pass.
+**Current implementation note:** Phase 05 code has been committed to the default branch. User reports local `npm run build` and server startup completed without errors, and manually reports registration `201`, login `200`, post-logout `/me` `401`, and duplicate registration `409`. Invalid-password login, cookie/header details, and remaining acceptance checks are still pending. Do not treat Phase 05 as complete until the consolidated tests and security checks pass.
 
 **Tracking rule:** Only mark an implementation or test item complete after it has been implemented and verified.
