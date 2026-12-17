@@ -1,0 +1,47 @@
+import { ObjectId } from "mongodb";
+import { AppError } from "../../application/errors/app-error.js";
+import { getClinicsCollection } from "../clinics/clinic.repository.js";
+import { getDepartmentsCollection } from "../departments/department.repository.js";
+import { getUsersCollection } from "../users/user.repository.js";
+import type { ApplyDoctorInput } from "./doctor.service-types.js";
+import { findDoctorByUserId, insertDoctor, reviewDoctor } from "./doctor.repository.js";
+import type { DoctorDocument } from "./doctor.types.js";
+
+export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Promise<DoctorDocument> => {
+  const userObjectId = new ObjectId(userId);
+  const existing = await findDoctorByUserId(userObjectId);
+  if (existing) throw new AppError(409, "A doctor application already exists for this account");
+  const departmentId = new ObjectId(input.departmentId);
+  const department = await getDepartmentsCollection().findOne({ _id: departmentId, isActive: true });
+  if (!department) throw new AppError(400, "Selected department is unavailable");
+  const clinicIds = input.clinicIds.map((id) => new ObjectId(id));
+  const clinics = await getClinicsCollection().find({ _id: { $in: clinicIds }, isActive: true }).toArray();
+  if (clinics.length !== clinicIds.length) throw new AppError(400, "One or more selected clinics are unavailable");
+  const user = await getUsersCollection().findOne({ _id: userObjectId });
+  if (!user || user.role !== "PATIENT") throw new AppError(403, "Only patient accounts can apply as doctors");
+  const now = new Date();
+  const doctor = await insertDoctor({
+    userId: userObjectId, departmentId, clinicIds, qualifications: input.qualifications,
+    experienceYears: input.experienceYears, consultationFee: input.consultationFee,
+    bio: input.bio, licenseNumber: input.licenseNumber,
+    verificationStatus: "PENDING_REVIEW", verificationNote: null,
+    createdAt: now, updatedAt: now, reviewedAt: null, reviewedBy: null,
+  });
+  await getUsersCollection().updateOne({ _id: userObjectId, role: "PATIENT" }, { $set: { role: "DOCTOR", updatedAt: now } });
+  return doctor;
+};
+
+export const ensureApprovedDoctor = async (userId: string): Promise<DoctorDocument> => {
+  const doctor = await findDoctorByUserId(new ObjectId(userId));
+  if (!doctor || doctor.verificationStatus !== "APPROVED") throw new AppError(403, "An approved doctor profile is required");
+  return doctor;
+};
+
+export const reviewDoctorApplication = async (
+  doctorId: string, reviewerId: string, status: "APPROVED" | "REJECTED", note: string | null
+): Promise<DoctorDocument> => {
+  if (!ObjectId.isValid(doctorId)) throw new AppError(400, "Invalid doctor id");
+  const current = await reviewDoctor(new ObjectId(doctorId), status, new ObjectId(reviewerId), note);
+  if (!current) throw new AppError(404, "Pending doctor application not found");
+  return current;
+};
