@@ -14,7 +14,7 @@ export const listAvailableSlots = (filter: { doctorId?: ObjectId; clinicId?: Obj
   const query: { status: "AVAILABLE"; startAt: { $gte: Date; $lte: Date }; doctorId?: ObjectId; clinicId?: ObjectId } = { status: "AVAILABLE", startAt: { $gte: filter.from, $lte: filter.to } };
   if (filter.doctorId) query.doctorId = filter.doctorId;
   if (filter.clinicId) query.clinicId = filter.clinicId;
-  return getSlotsCollection().find(query).sort({ startAt: 1 }).toArray();
+  return getSlotsCollection().find(query).sort({ startAt: 1 }).limit(200).toArray();
 };
 export const listDoctorSlots = (doctorId: ObjectId): Promise<SlotDocument[]> =>
   getSlotsCollection().find({ doctorId }).sort({ startAt: 1 }).toArray();
