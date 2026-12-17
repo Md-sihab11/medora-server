@@ -8,5 +8,5 @@ const router = Router();
 router.use(authenticate);
 router.post("/", authorize("PATIENT"), validateBody(bookAppointmentSchema), bookAppointment);
 router.get("/me", getMyAppointments);
-router.patch("/:id/status", authorize("DOCTOR"), validateBody(appointmentStatusSchema), changeAppointmentStatus);
+router.patch("/:id/status", authorize("DOCTOR", "PATIENT"), validateBody(appointmentStatusSchema), changeAppointmentStatus);
 export const appointmentRoutes = router;
