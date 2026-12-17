@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import {
   findDepartmentBySlug, insertDepartment, listDepartments, updateDepartment,
 } from "./department.repository.js";
@@ -35,14 +36,14 @@ export const createDepartment = asyncHandler(async (req: Request, res: Response)
 });
 
 export const patchDepartment = asyncHandler(async (req: Request, res: Response) => {
-  if (!ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid department id");
+  const departmentId = getRouteParam(req.params.id);\n  if (!departmentId || !ObjectId.isValid(departmentId)) throw new AppError(400, "Invalid department id");
   const changes = req.body as { name?: string; slug?: string; description?: string; isActive?: boolean };
   if (changes.slug) {
     const existing = await findDepartmentBySlug(changes.slug);
-    if (existing && existing._id.toString() !== req.params.id) throw new AppError(409, "Department slug already exists");
+    if (existing && existing._id.toString() !== departmentId) throw new AppError(409, "Department slug already exists");
   }
   try {
-    const department = await updateDepartment(new ObjectId(req.params.id), changes);
+    const department = await updateDepartment(new ObjectId(departmentId), changes);
     if (!department) throw new AppError(404, "Department not found");
     sendResponse(res, 200, { success: true, message: "Department updated", data: toPublicDepartment(department) });
   } catch (error) {
