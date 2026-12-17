@@ -6,6 +6,8 @@ import { ensureUserIndexes } from "./modules/users/index.js";
 import { ensureDepartmentIndexes } from "./modules/departments/index.js";
 import { ensureClinicIndexes } from "./modules/clinics/index.js";
 import { ensureDoctorIndexes } from "./modules/doctors/index.js";
+import { ensureAvailabilityIndexes } from "./modules/availability/index.js";
+import { ensureAppointmentIndexes } from "./modules/appointments/index.js";
 
 const startServer = async (): Promise<void> => {
     try {
@@ -14,6 +16,8 @@ const startServer = async (): Promise<void> => {
         await ensureDepartmentIndexes();
         await ensureClinicIndexes();
         await ensureDoctorIndexes();
+        await ensureAvailabilityIndexes();
+        await ensureAppointmentIndexes();
 
         const server = app.listen(env.PORT, () => {
             console.log(`Medora API running on port ${env.PORT}`);
