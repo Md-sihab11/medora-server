@@ -1,13 +1,8 @@
-export {
-  ACCOUNT_STATUSES,
-  DOCTOR_VERIFICATION_STATUSES,
-  USER_ROLES,
-  toPublicUser,
-} from "./user.types.js";
+export { ACCOUNT_STATUSES, USER_ROLES, toPublicUser } from "./user.types.js";
 
 export type {
   AccountStatus,
-  DoctorVerificationStatus,
+  AuthenticatedUser,
   NewUser,
   PublicUser,
   UserDocument,
@@ -20,4 +15,5 @@ export {
   findUserById,
   getUsersCollection,
   insertUser,
+  updateLastLogin,
 } from "./user.repository.js";
