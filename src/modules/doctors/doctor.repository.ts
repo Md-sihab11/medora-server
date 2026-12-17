@@ -17,8 +17,9 @@ export const findDoctorById = (id: ObjectId): Promise<DoctorDocument | null> =>
 export const findDoctorByUserId = (userId: ObjectId): Promise<DoctorDocument | null> =>
   getDoctorsCollection().findOne({ userId });
 export const insertDoctor = async (input: NewDoctor): Promise<DoctorDocument> => {
-  const result = await getDoctorsCollection().insertOne(input);
-  return { _id: result.insertedId, ...input };
+  const document: DoctorDocument = { _id: new ObjectId(), ...input };
+  await getDoctorsCollection().insertOne(document);
+  return document;
 };
 export const listPendingDoctors = (): Promise<DoctorDocument[]> =>
   getDoctorsCollection().find({ verificationStatus: "PENDING_REVIEW" }).sort({ createdAt: 1 }).toArray();
