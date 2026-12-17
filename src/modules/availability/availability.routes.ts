@@ -1,0 +1,11 @@
+import { Router } from "express";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validateBody } from "../../middleware/validate.js";
+import { createDoctorSlot, getDoctorSlots, searchAvailableSlots } from "./availability.controller.js";
+import { createSlotSchema } from "./availability.schemas.js";
+const router = Router();
+router.get("/", searchAvailableSlots);
+router.post("/", authenticate, authorize("DOCTOR"), validateBody(createSlotSchema), createDoctorSlot);
+router.get("/me", authenticate, authorize("DOCTOR"), getDoctorSlots);
+export const availabilityRoutes = router;
