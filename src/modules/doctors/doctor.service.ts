@@ -33,7 +33,11 @@ export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Pr
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw new AppError(409, "A doctor application already exists for this account");
     throw error;
   }
-  await getUsersCollection().updateOne({ _id: userObjectId, role: "PATIENT" }, { $set: { role: "DOCTOR", updatedAt: now } });
+  const promotion = await getUsersCollection().updateOne({ _id: userObjectId, role: "PATIENT" }, { $set: { role: "DOCTOR", updatedAt: now } });
+  if (promotion.matchedCount === 0) {
+    await getDoctorsCollection().deleteOne({ _id: doctor._id });
+    throw new AppError(409, "Account changed while submitting the doctor application");
+  }
   return doctor;
 };
 
