@@ -2,246 +2,134 @@
 
 **Repository:** `Md-sihab11/medora-server`  
 **Architecture:** Modular Monolith  
-**Backend stack:** Express.js + TypeScript + MongoDB Native Driver  
+**Stack:** Express 5, TypeScript, MongoDB Native Driver  
 **Last updated:** 2026-12-17
 
-## Development Workflow
+## Development workflow
 
-Follow this order for every feature:
+1. Define business rules and API contracts.
+2. Implement a focused module.
+3. Validate inputs and enforce ownership/role rules.
+4. Add indexes and tests.
+5. Commit meaningful changes.
+6. Mark work verified only after the relevant checks pass.
 
-1. Document the idea and business rules.
-2. Review and finalize the design.
-3. Implement the feature.
-4. Test the feature and expected failure cases.
-5. Make a meaningful Git commit.
-6. Update this roadmap only after the work is actually complete.
-
-A documentation milestone is not the same as an implementation milestone. Do not mark code or test work complete just because its design document exists.
-
----
-
-## Phase 01 – Project Initialization
+## Phase 01–04: Foundation
 
 **Status: COMPLETED**
 
-- [x] Finalize project name: Medora.
-- [x] Create separate backend repository.
-- [x] Connect GitHub remote.
-- [x] Select Modular Monolith architecture.
-- [x] Create initial backend folder structure.
-- [x] Create initial documentation files.
-- [x] Initialize package.json and TypeScript configuration.
-- [x] Create `.env.example` and `.gitignore`.
+- [x] Project initialization, TypeScript/Express setup and modular structure.
+- [x] MongoDB Native Driver connection and environment validation.
+- [x] Security middleware, API response helpers and global error handling.
+- [x] Local MongoDB Atlas connectivity was previously confirmed by the user.
 
-## Phase 02 – Technology & Server Foundation
+## Phase 05: Authentication and Authorization
 
-**Status: COMPLETED**
+**Status: CODE PRESENT; broader API/security verification pending**
 
-- [x] Install Express.js and TypeScript.
-- [x] Install MongoDB Native Driver.
-- [x] Install environment validation and configuration dependencies.
-- [x] Install security, cookie and CORS dependencies.
-- [x] Install bcryptjs and jsonwebtoken for planned authentication.
-- [x] Install SSLCommerz and Google GenAI SDKs for later phases.
-- [x] Configure environment validation.
-- [x] Configure MongoDB connection helper.
-- [x] Configure Express app and server entry point.
-- [x] Add Helmet, CORS, JSON/urlencoded parsing and cookie-parser.
-- [x] Add root health/welcome endpoint.
-- [x] Add graceful server/database shutdown.
+- [x] Patient registration, bcrypt password hashing, JWT cookie login/logout.
+- [x] Current-user endpoint and authenticated middleware.
+- [x] Role authorization and safe user serialization.
+- [ ] Email verification, password reset, refresh-token rotation and Google OAuth are deferred.
 
-## Phase 03 – Error Handling & API Foundation
+## Phase 06: User, Doctor and Clinic Management
 
-**Status: COMPLETED**
+**Status: CODE ADDED; live API verification pending**
 
-- [x] Create standard API response utility.
-- [x] Create async handler utility.
-- [x] Create custom AppError class.
-- [x] Add global error handler.
-- [x] Add not-found handler.
-- [x] Register middleware in the correct order.
+- [x] User profile read/update.
+- [x] Department and clinic public listing/admin management.
+- [x] Doctor application and private professional credentials.
+- [x] Admin approval/rejection with reviewer and timestamp.
+- [x] Approved-doctor access guard.
 
-## Phase 04 – Database & Git Environment Security
+## Phase 07: Doctor Search and Discovery
 
-**Status: COMPLETED – based on current verification**
+**Status: CORE SEARCH CODE ADDED**
 
-- [x] Fix local `.env` text encoding issue.
-- [x] Resolve/test MongoDB Atlas SRV records.
-- [x] Verify MongoDB network port accessibility.
-- [x] User confirmed the local API returned the Medora welcome response after starting the server. The current `server.ts` awaits `connectDatabase()` before listening, so this confirms the database startup path completed for that run.
-- [x] User confirmed the `.env` file was not pushed to GitHub.
-- [x] Keep `.env.example` as the shareable environment template.
+- [x] Search by doctor name and department.
+- [x] Filter by clinic, consultation fee and experience.
+- [x] Sorting and server-side pagination.
+- [ ] Condition-based search and geospatial distance ranking.
 
-**Security note:** If real credentials were ever present in a public commit, rotate them. A later `.gitignore` change does not erase earlier Git history.
+## Phase 08: Availability and Slots
 
-## Phase 05 – Authentication & Authorization
+**Status: SLOT CRUD CODE ADDED**
 
-**Status: IMPLEMENTATION IN PROGRESS – core email/password authentication added; local build and API tests pending**
+- [x] Doctor slot create/read/update/delete.
+- [x] Reject overlapping intervals during slot creation/update.
+- [x] Unique doctor/start-time index.
+- [ ] Distributed concurrency protection for overlapping slot creation.
 
-### Design tasks
-- [x] Define Patient, Doctor and Admin roles.
-- [x] Define patient-only public registration rule.
-- [x] Define controlled Admin provisioning rule.
-- [x] Define separate doctor professional verification state.
-- [x] Plan bcrypt password hashing.
-- [x] Plan JWT authentication using existing environment configuration.
-- [x] Define HttpOnly cookie transport and CORS expectations.
-- [x] Define authentication and role-authorization middleware responsibilities.
-- [x] Draft authentication endpoint contracts.
-- [x] Draft initial user database schema and indexes.
-- [x] Review the Phase 05 design before coding.
+## Phase 09: Appointments
 
-### Implementation tasks
-- [x] Define TypeScript User and role types.
-- [x] Implement user collection access and unique email index.
-- [x] Implement safe public-user serialization.
-- [x] Implement patient registration.
-- [x] Implement bcrypt password hashing and verification.
-- [x] Implement JWT signing and verification.
-- [x] Implement login and logout.
-- [x] Implement `GET /api/auth/me`.
-- [x] Implement `authenticate` middleware.
-- [x] Implement `authorize` middleware.
-- [x] Prevent public role escalation and Admin self-registration.
-- [ ] Test 400, 401, 403 and 409 responses.
-- [ ] Test cookie behavior and protected endpoints.
+**Status: BOOKING WORKFLOW CODE ADDED**
 
-### Explicitly deferred from initial Phase 05
-- Google OAuth
-- Email verification delivery
-- Password reset
-- Refresh-token rotation and immediate JWT revocation
-- Doctor application and professional verification workflow
-- Admin role/user management APIs
+- [x] Atomic reservation of an available slot.
+- [x] Patient appointment history and patient-owned cancellation.
+- [x] Doctor appointment history and status transitions.
+- [x] Partial unique index for one active booking per slot.
+- [ ] Live MongoDB concurrency and lifecycle tests.
 
-These features require separate design before implementation.
+## Phase 10: Payment
 
-## Phase 06 – User, Doctor & Clinic Management
+**Status: EXCLUDED BY USER REQUEST**
 
-**Status: CODE ADDED – consolidated build/API verification pending**
+- SSLCommerz, payment initialization, callbacks, IPN/webhook, transaction verification, refunds and revenue accounting are intentionally not implemented.
+- Appointment payment state is `NOT_INTEGRATED`; analytics returns no revenue value.
 
-- [x] Define backend-only scope, collections, access rules and API contracts in `docs/PHASE_06_USER_DOCTOR_CLINIC.md`
+## Phase 11: Prescriptions and Reviews
 
-- [x] User profile management (pre-existing).
-- [x] Doctor application and profile.
-- [x] Private doctor license/credential submission.
-- [x] Admin doctor verification workflow.
-- [x] Department management.
-- [x] Clinic and location management.
+**Status: CODE ADDED**
 
-## Phase 07 – Doctor Search & Discovery
+- [x] Doctor prescription and consultation-note creation for completed appointments.
+- [x] Patient retrieval of own prescriptions.
+- [x] One review per completed appointment.
+- [x] Average doctor rating aggregation.
+- [ ] Medical-data access-control review and integration tests.
 
-**Status: NOT STARTED**
+## Phase 12: AI Assistant
 
-- [ ] Search by department and condition.
-- [ ] Search/filter by location.
-- [ ] Filter by minimum and maximum consultation fee.
-- [ ] Sorting.
-- [ ] Server-side pagination using `skip()` and `limit()`.
-- [ ] Compound search query.
+**Status: CODE ADDED; PROVIDER SAFETY VERIFICATION PENDING**
 
-## Phase 08 – Doctor Availability & Slot Management
+- [x] Optional Google GenAI integration.
+- [x] Specialty navigation and emergency keyword fallback.
+- [x] Authenticated patient access and no-diagnosis disclaimer.
+- [ ] Real-key Gemini integration and safety review.
 
-**Status: NOT STARTED**
+## Phase 13: Admin and Analytics
 
-- [ ] Doctor availability management.
-- [ ] Create/update/delete appointment slots.
-- [ ] Prevent overlapping slots.
-- [ ] Enforce database-level safeguards against duplicate booking.
+**Status: CORE ADMIN/ANALYTICS CODE ADDED**
 
-## Phase 09 – Appointment Management
+- [x] Admin user listing and account suspension/reactivation.
+- [x] Admin doctor review queue.
+- [x] Admin appointment listing.
+- [x] `GET /api/analytics/operator` using MongoDB `$match`, `$group`, `$project`.
+- [x] Appointment volume, patient/doctor counts and average ratings.
+- [ ] Revenue reporting is excluded with payment integration.
 
-**Status: NOT STARTED**
+## Phase 14: Testing and Security Review
 
-- [ ] Book an appointment.
-- [ ] Manage appointment lifecycle and status.
-- [ ] Patient appointment history.
-- [ ] Doctor appointment management.
-- [ ] Handle concurrent booking attempts safely.
-- [ ] Enforce ownership and role permissions.
+**Status: AUTOMATED BUILD/SCHEMA TESTS PASS; INTEGRATION REVIEW PENDING**
 
-## Phase 10 – Payment Integration
+- [x] Domain schema validation tests.
+- [x] GitHub Actions `npm run build` passed on Node.js 24 at commit `af22aa1`.
+- [x] GitHub Actions `npm test` passed at the same commit.
+- [ ] MongoDB-backed API integration tests.
+- [ ] Authentication/authorization tests.
+- [ ] Concurrent booking and review race tests.
+- [ ] Medical-data privacy and production security review.
 
-**Status: NOT STARTED**
+## Phase 15: Documentation and Deployment
 
-- [ ] Configure SSLCommerz sandbox.
-- [ ] Initialize payment.
-- [ ] Handle success, failure and cancellation callbacks.
-- [ ] Verify transactions on the backend.
-- [ ] Store transaction records.
-- [ ] Link verified payment state to appointments.
+**Status: DOCUMENTATION ADDED; DEPLOYMENT PENDING**
 
-## Phase 11 – Prescriptions & Reviews
+- [x] Root README and environment setup guidance.
+- [x] API reference and implementation status document.
+- [ ] Production environment configuration.
+- [ ] Backend deployment and live API verification.
 
-**Status: NOT STARTED**
+## Current next action
 
-- [ ] Prescription management.
-- [ ] Consultation notes.
-- [ ] Restrict medical history access.
-- [ ] Patient reviews and doctor ratings.
-- [ ] Calculate average ratings.
+Pull the latest `main` branch, then run `npm run build` and `npm test` locally. After that, verify the API workflows against the user's MongoDB Atlas database.
 
-## Phase 12 – AI Assistant
-
-**Status: NOT STARTED**
-
-- [ ] Configure Google GenAI integration.
-- [ ] Implement AI-guided symptom triage.
-- [ ] Suggest relevant departments/specialists.
-- [ ] Add safety guidance and disclaimers.
-- [ ] Do not present AI output as diagnosis.
-- [ ] Avoid exposing unnecessary patient data to the AI provider.
-
-## Phase 13 – Admin Management & Analytics
-
-**Status: NOT STARTED**
-
-- [ ] Admin dashboard APIs.
-- [ ] User and doctor verification management.
-- [ ] Appointment management.
-- [ ] Payment audit.
-- [ ] Implement `GET /api/analytics/operator`.
-- [ ] Use MongoDB `$match`, `$group` and `$project`.
-- [ ] Calculate revenue, monthly appointment volume and average ratings.
-
-## Phase 14 – Testing & Security Review
-
-**Status: NOT STARTED**
-
-- [ ] Unit tests for core services.
-- [ ] Integration tests for API routes.
-- [ ] Authentication and role authorization tests.
-- [ ] Concurrent booking tests.
-- [ ] Payment verification tests.
-- [ ] Analytics aggregation tests.
-- [ ] Medical-data access control review.
-- [ ] Production security review.
-
-## Phase 15 – Documentation & Deployment
-
-**Status: NOT STARTED**
-
-- [ ] Complete the main README.
-- [ ] Document environment variables.
-- [ ] Complete API documentation.
-- [ ] Configure production environment.
-- [ ] Deploy the backend.
-- [ ] Verify production API and database connectivity.
-- [ ] Verify payment callback configuration.
-- [ ] Final deployment review.
-
----
-
-## Current Project Snapshot
-
-| Item | Current status |
-|---|---|
-| Completed phases | 01, 02, 03, 04 |
-| Current phase | Consolidated feature verification |
-| Phase 05 design | Prepared; awaiting review |
-| Phase 05 implementation | Core auth/profile code exists; verification pending |
-| Next action | Pull latest `main`, run build/tests, then fix any diagnostics |
-
-**Current implementation note:** Backend feature modules have been committed to the default branch. GitHub Actions has passed `npm run build` and `npm test` on Node.js 24 at commit `af22aa1`. Local MongoDB/API integration workflows, concurrency behavior and security review remain pending. Payment integration is intentionally excluded. See `docs/IMPLEMENTATION_STATUS.md` and `docs/API_REFERENCE.md`.
-
-**Tracking rule:** Only mark an implementation or test item complete after it has been implemented and verified.
+See `docs/API_REFERENCE.md` and `docs/IMPLEMENTATION_STATUS.md` for endpoint and verification details.
