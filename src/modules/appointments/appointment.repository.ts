@@ -16,8 +16,9 @@ export const ensureAppointmentIndexes = async (): Promise<void> => {
   );
 };
 export const insertAppointment = async (doc: Omit<AppointmentDocument, "_id">): Promise<AppointmentDocument> => {
-  const result = await collection().insertOne(doc);
-  return { _id: result.insertedId, ...doc };
+  const document: AppointmentDocument = { _id: new ObjectId(), ...doc };
+  await collection().insertOne(document);
+  return document;
 };
 export const listPatientAppointments = (patientId: ObjectId): Promise<AppointmentDocument[]> =>
   collection().find({ patientId }).sort({ startAt: -1 }).toArray();
