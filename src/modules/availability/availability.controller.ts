@@ -5,7 +5,7 @@ import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
-import { getSlotsCollection, insertSlot, listAvailableSlots, listDoctorSlots } from "./availability.repository.js";
+import { deleteAvailableSlot, getSlotsCollection, insertSlot, listAvailableSlots, listDoctorSlots, updateSlot } from "./availability.repository.js";
 
 export const createDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
@@ -47,4 +47,31 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
   if (clinicId) filter.clinicId = new ObjectId(clinicId);
   const slots = await listAvailableSlots(filter);
   sendResponse(res, 200, { success: true, message: "Available slots retrieved", data: slots.map((slot) => ({ id: slot._id.toString(), doctorId: slot.doctorId.toString(), clinicId: slot.clinicId.toString(), startAt: slot.startAt, endAt: slot.endAt })) });
+});
+
+export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid slot request");
+  const doctor = await ensureApprovedDoctor(req.currentUser.id);
+  const slotId = new ObjectId(req.params.id);
+  const current = await getSlotsCollection().findOne({ _id: slotId, doctorId: doctor._id, status: "AVAILABLE", startAt: { $gt: new Date() } });
+  if (!current) throw new AppError(404, "Future available slot not found");
+  const body = req.body as { startAt?: string; endAt?: string };
+  const startAt = body.startAt ? new Date(body.startAt) : current.startAt;
+  const endAt = body.endAt ? new Date(body.endAt) : current.endAt;
+  if (startAt <= new Date() || endAt <= startAt || endAt.getTime() - startAt.getTime() < 15 * 60 * 1000 || endAt.getTime() - startAt.getTime() > 4 * 60 * 60 * 1000) {
+    throw new AppError(400, "Slot must be in the future and between 15 minutes and 4 hours");
+  }
+  const overlapping = await getSlotsCollection().findOne({ _id: { $ne: slotId }, doctorId: doctor._id, startAt: { $lt: endAt }, endAt: { $gt: startAt } });
+  if (overlapping) throw new AppError(409, "This slot overlaps another doctor slot");
+  const updated = await updateSlot(slotId, doctor._id, { startAt, endAt });
+  if (!updated) throw new AppError(409, "Slot could not be updated");
+  sendResponse(res, 200, { success: true, message: "Availability slot updated", data: { id: updated._id.toString(), startAt: updated.startAt, endAt: updated.endAt, status: updated.status } });
+});
+
+export const removeDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid slot request");
+  const doctor = await ensureApprovedDoctor(req.currentUser.id);
+  const removed = await deleteAvailableSlot(new ObjectId(req.params.id), doctor._id);
+  if (!removed) throw new AppError(404, "Future available slot not found");
+  sendResponse(res, 200, { success: true, message: "Availability slot deleted" });
 });
