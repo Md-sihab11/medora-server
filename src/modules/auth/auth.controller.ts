@@ -16,7 +16,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   sendResponse(res, 200, { success: true, message: "Login successful", data: { user: result.user } });
 };
 
-export const logout = (_req: Request, res: Response): void => {
+export const logout = async (_req: Request, res: Response): Promise<void> => {
   res.clearCookie(AUTH_COOKIE_NAME, authCookieOptions);
   sendResponse(res, 200, { success: true, message: "Logout successful" });
 };
