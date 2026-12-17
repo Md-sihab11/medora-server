@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { findDoctorByUserId, listApprovedDoctors, listPendingDoctors } from "./doctor.repository.js";
 import { applyAsDoctor, reviewDoctorApplication } from "./doctor.service.js";
 import { toPublicDoctor } from "./doctor.types.js";
@@ -34,7 +35,7 @@ export const getPendingDoctors = asyncHandler(async (_req: Request, res: Respons
 export const reviewDoctor = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
   const body = req.body as { status: "APPROVED" | "REJECTED"; note?: string | null };
-  const doctor = await reviewDoctorApplication(req.params.id ?? "", req.currentUser.id, body.status, body.note ?? null);
+  const doctorId = getRouteParam(req.params.id);\n  if (!doctorId) throw new AppError(400, "Invalid doctor id");\n  const doctor = await reviewDoctorApplication(doctorId, req.currentUser.id, body.status, body.note ?? null);
   sendResponse(res, 200, { success: true, message: "Doctor application reviewed", data: { id: doctor._id.toString(), verificationStatus: doctor.verificationStatus, reviewedAt: doctor.reviewedAt } });
 });
 
