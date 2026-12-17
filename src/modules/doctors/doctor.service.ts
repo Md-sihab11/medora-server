@@ -4,7 +4,7 @@ import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { getDepartmentsCollection } from "../departments/department.repository.js";
 import { getUsersCollection } from "../users/user.repository.js";
 import type { ApplyDoctorInput } from "./doctor.service-types.js";
-import { findDoctorByUserId, insertDoctor, updateDoctorReview } from "./doctor.repository.js";
+import { findDoctorById, findDoctorByUserId, insertDoctor, updateDoctorReview } from "./doctor.repository.js";
 import type { DoctorDocument } from "./doctor.types.js";
 
 export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Promise<DoctorDocument> => {
