@@ -42,7 +42,8 @@ export const getMyAppointments = asyncHandler(async (req: Request, res: Response
 });
 
 export const changeAppointmentStatus = asyncHandler(async (req: Request, res: Response) => {
-  const appointmentId = getRouteParam(req.params.id);\n  if (!req.currentUser || !appointmentId || !ObjectId.isValid(appointmentId)) throw new AppError(400, "Invalid appointment request");
+  const appointmentId = getRouteParam(req.params.id);
+  if (!req.currentUser || !appointmentId || !ObjectId.isValid(appointmentId)) throw new AppError(400, "Invalid appointment request");
   const appointment = await findAppointmentById(new ObjectId(appointmentId));
   if (!appointment) throw new AppError(404, "Appointment not found");
   const status = (req.body as { status: "COMPLETED" | "CANCELLED" }).status;
