@@ -66,7 +66,7 @@ A completed appointment can have at most one prescription and one review.
 
 | Method | Endpoint | Access |
 |---|---|---|
-| POST | `/api/ai/triage` | Public |
+| POST | `/api/ai/triage` | Patient |
 
 The endpoint suggests specialties and basic urgency navigation only. It does not diagnose or prescribe. Red-flag keywords trigger emergency guidance. Configure optional `GOOGLE_API_KEY` for Gemini; otherwise a basic rule-based fallback is used.
 
