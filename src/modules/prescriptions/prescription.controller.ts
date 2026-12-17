@@ -17,7 +17,13 @@ export const createPrescription = asyncHandler(async (req: Request, res: Respons
   if (appointment.status !== "COMPLETED") throw new AppError(409, "Prescription can be created only for completed appointments");
   if (await findPrescriptionByAppointment(appointmentId)) throw new AppError(409, "A prescription already exists for this appointment");
   const now = new Date();
-  const prescription = await insertPrescription({ appointmentId, patientId: appointment.patientId, doctorId: doctor._id, diagnosisNotes: input.diagnosisNotes, medicines: input.medicines, advice: input.advice, createdAt: now, updatedAt: now });
+  let prescription;
+  try {
+    prescription = await insertPrescription({ appointmentId, patientId: appointment.patientId, doctorId: doctor._id, diagnosisNotes: input.diagnosisNotes, medicines: input.medicines, advice: input.advice, createdAt: now, updatedAt: now });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw new AppError(409, "A prescription already exists for this appointment");
+    throw error;
+  }
   sendResponse(res, 201, { success: true, message: "Prescription created", data: { id: prescription._id.toString(), appointmentId: prescription.appointmentId.toString(), createdAt: prescription.createdAt } });
 });
 
