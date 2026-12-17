@@ -44,7 +44,7 @@ Doctor search query parameters: `q`, `departmentId`, `clinicId`, `minFee`, `maxF
 |---|---|---|
 | GET | `/api/availability` | Public |
 | POST | `/api/availability` | Approved Doctor |
-| GET | `/api/availability/me` | Approved Doctor |
+| GET | `/api/availability/me` | Approved Doctor |\n| PATCH | `/api/availability/:id` | Owning Doctor |\n| DELETE | `/api/availability/:id` | Owning Doctor |
 | POST | `/api/appointments` | Patient |
 | GET | `/api/appointments/me` | Authenticated Patient/Doctor |
 | PATCH | `/api/appointments/:id/status` | Owning Patient may cancel; owning Doctor may complete/cancel |
