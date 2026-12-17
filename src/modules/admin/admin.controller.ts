@@ -25,7 +25,8 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
-  const userId = getRouteParam(req.params.id);\n  if (!userId || !ObjectId.isValid(userId)) throw new AppError(400, "Invalid user id");
+  const userId = getRouteParam(req.params.id);
+  if (!userId || !ObjectId.isValid(userId)) throw new AppError(400, "Invalid user id");
   if (!req.currentUser) throw new AppError(401, "Authentication required");
   if (req.currentUser.id === userId) throw new AppError(400, "You cannot change your own account status");
   const status = (req.body as { accountStatus: "ACTIVE" | "SUSPENDED" }).accountStatus;
