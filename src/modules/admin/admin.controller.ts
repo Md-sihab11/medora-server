@@ -14,8 +14,8 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   if (role && !["PATIENT", "DOCTOR", "ADMIN"].includes(role)) throw new AppError(400, "Invalid role filter");
   if (status && !["ACTIVE", "SUSPENDED"].includes(status)) throw new AppError(400, "Invalid status filter");
   const filter: Filter<UserDocument> = {};
-  if (role) filter.role = role;
-  if (status) filter.accountStatus = status;
+  if (role) filter.role = role as UserDocument["role"];
+  if (status) filter.accountStatus = status as UserDocument["accountStatus"];
   const users = await getUsersCollection().find(filter, { projection: { passwordHash: 0 } }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
   const total = await getUsersCollection().countDocuments(filter);
   sendResponse(res, 200, { success: true, message: "Users retrieved", data: users.map((u) => ({ id: u._id.toString(), name: u.name, email: u.email, role: u.role, accountStatus: u.accountStatus, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt })), meta: { page, limit, total, pages: Math.ceil(total / limit) } });
