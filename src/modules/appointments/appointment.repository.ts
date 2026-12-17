@@ -5,7 +5,15 @@ const collection = (): Collection<AppointmentDocument> => getDatabase().collecti
 export const ensureAppointmentIndexes = async (): Promise<void> => {
   await collection().createIndex({ patientId: 1, createdAt: -1 }, { name: "appointments_patient_created" });
   await collection().createIndex({ doctorId: 1, startAt: 1 }, { name: "appointments_doctor_start" });
-  await collection().createIndex({ slotId: 1 }, { unique: true, name: "appointments_slot_unique" });
+  try {
+    await collection().dropIndex("appointments_slot_unique");
+  } catch (error) {
+    if (!(typeof error === "object" && error !== null && "code" in error && (error.code === 27 || error.code === 26))) throw error;
+  }
+  await collection().createIndex(
+    { slotId: 1 },
+    { unique: true, partialFilterExpression: { status: "BOOKED" }, name: "appointments_active_slot_unique" }
+  );
 };
 export const insertAppointment = async (doc: Omit<AppointmentDocument, "_id">): Promise<AppointmentDocument> => {
   const result = await collection().insertOne(doc);
