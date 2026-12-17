@@ -3,6 +3,7 @@ import { ObjectId, type Filter } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { getUsersCollection } from "../users/user.repository.js";
 import { getDatabase } from "../../config/database.js";
 import type { AppointmentDocument } from "../appointments/appointment.types.js";
@@ -24,13 +25,13 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
-  if (!ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid user id");
+  const userId = getRouteParam(req.params.id);\n  if (!userId || !ObjectId.isValid(userId)) throw new AppError(400, "Invalid user id");
   if (!req.currentUser) throw new AppError(401, "Authentication required");
-  if (req.currentUser.id === req.params.id) throw new AppError(400, "You cannot change your own account status");
+  if (req.currentUser.id === userId) throw new AppError(400, "You cannot change your own account status");
   const status = (req.body as { accountStatus: "ACTIVE" | "SUSPENDED" }).accountStatus;
-  const result = await getUsersCollection().updateOne({ _id: new ObjectId(req.params.id), role: { $ne: "ADMIN" } }, { $set: { accountStatus: status, updatedAt: new Date() } });
+  const result = await getUsersCollection().updateOne({ _id: new ObjectId(userId), role: { $ne: "ADMIN" } }, { $set: { accountStatus: status, updatedAt: new Date() } });
   if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
-  sendResponse(res, 200, { success: true, message: "User account status updated", data: { id: req.params.id, accountStatus: status } });
+  sendResponse(res, 200, { success: true, message: "User account status updated", data: { id: userId, accountStatus: status } });
 });
 
 export const listAppointments = asyncHandler(async (req: Request, res: Response) => {
