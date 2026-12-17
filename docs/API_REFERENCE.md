@@ -75,7 +75,7 @@ The endpoint suggests specialties and basic urgency navigation only. It does not
 | Method | Endpoint | Access |
 |---|---|---|
 | GET | `/api/admin/users` | Admin |
-| PATCH | `/api/admin/users/:id/status` | Admin |
+| PATCH | `/api/admin/users/:id/status` | Admin |\n| GET | `/api/admin/appointments` | Admin |
 | GET | `/api/analytics/operator` | Admin |
 
 Operator analytics includes appointment counts, monthly volume, review averages and doctor/patient counts. Revenue is `null` because payment processing is excluded.
