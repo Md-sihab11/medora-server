@@ -7,8 +7,9 @@ export const ensureAvailabilityIndexes = async (): Promise<void> => {
   await getSlotsCollection().createIndex({ clinicId: 1, status: 1, startAt: 1 }, { name: "slots_clinic_status_start" });
 };
 export const insertSlot = async (input: Omit<SlotDocument, "_id">): Promise<SlotDocument> => {
-  const result = await getSlotsCollection().insertOne(input);
-  return { _id: result.insertedId, ...input };
+  const document: SlotDocument = { _id: new ObjectId(), ...input };
+  await getSlotsCollection().insertOne(document);
+  return document;
 };
 export const listAvailableSlots = (filter: { doctorId?: ObjectId; clinicId?: ObjectId; from: Date; to: Date }): Promise<SlotDocument[]> => {
   const query: { status: "AVAILABLE"; startAt: { $gte: Date; $lte: Date }; doctorId?: ObjectId; clinicId?: ObjectId } = { status: "AVAILABLE", startAt: { $gte: filter.from, $lte: filter.to } };
