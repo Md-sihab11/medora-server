@@ -18,7 +18,7 @@ Updated: 2026-12-17
 - [x] Patient prescription retrieval
 - [x] Appointment-verified reviews and average rating aggregation
 - [x] Authenticated patient AI specialty navigation with emergency keyword fallback
-- [x] Admin user listing, suspension/reactivation and appointment listing
+- [x] Admin user listing, suspension/reactivation and appointment listing\n- [x] Trusted one-time Admin seed script (`npm run admin:seed`)
 - [x] Operator analytics aggregations
 - [x] MongoDB indexes initialized at server startup
 - [x] Domain schema validation tests and `npm test` script
@@ -27,7 +27,7 @@ Updated: 2026-12-17
 
 ## Automated verification
 
-- [x] `npm run build` passed in GitHub Actions on Node.js 24 at commit `af22aa1`.
+- [x] `npm run build` passed in GitHub Actions on Node.js 24 at latest verified code commit `1b146d6`.
 - [x] `npm test` passed in the same CI run.
 - [ ] Local MongoDB-backed API integration tests.
 - [ ] Authentication and role-authorization integration tests.
