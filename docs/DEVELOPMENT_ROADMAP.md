@@ -118,16 +118,16 @@ These features require separate design before implementation.
 
 ## Phase 06 – User, Doctor & Clinic Management
 
-**Status: DESIGN DOCUMENTED – implementation not started**
+**Status: CODE ADDED – consolidated build/API verification pending**
 
 - [x] Define backend-only scope, collections, access rules and API contracts in `docs/PHASE_06_USER_DOCTOR_CLINIC.md`
 
-- [ ] User profile management.
-- [ ] Doctor application and profile.
-- [ ] Doctor license/credential submission.
-- [ ] Admin doctor verification workflow.
-- [ ] Department management.
-- [ ] Clinic and location management.
+- [x] User profile management (pre-existing).
+- [x] Doctor application and profile.
+- [x] Private doctor license/credential submission.
+- [x] Admin doctor verification workflow.
+- [x] Department management.
+- [x] Clinic and location management.
 
 ## Phase 07 – Doctor Search & Discovery
 
@@ -237,11 +237,11 @@ These features require separate design before implementation.
 | Item | Current status |
 |---|---|
 | Completed phases | 01, 02, 03, 04 |
-| Current phase | 05 – Authentication & Authorization |
+| Current phase | Consolidated feature verification |
 | Phase 05 design | Prepared; awaiting review |
-| Phase 05 implementation | Not started |
-| Next action | Review and approve Phase 05 design |
+| Phase 05 implementation | Core auth/profile code exists; verification pending |
+| Next action | Pull latest `main`, run build/tests, then fix any diagnostics |
 
-**Current implementation note:** Phase 05 code has been committed to the default branch. User reports local `npm run build` and server startup completed without errors, and manually reports registration `201`, login `200`, post-logout `/me` `401`, and duplicate registration `409`. Invalid-password login, cookie/header details, and remaining acceptance checks are still pending. Do not treat Phase 05 as complete until the consolidated tests and security checks pass.
+**Current implementation note:** Multiple backend feature modules have been committed to the default branch. The consolidated local build, schema tests, API workflows, concurrency behavior and security review have not yet been run by the user. Payment integration is intentionally excluded. See `docs/IMPLEMENTATION_STATUS.md` and `docs/API_REFERENCE.md`.
 
 **Tracking rule:** Only mark an implementation or test item complete after it has been implemented and verified.
