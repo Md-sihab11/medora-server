@@ -30,8 +30,9 @@ export const findDepartmentBySlug = (slug: string): Promise<DepartmentDocument |
   getDepartmentsCollection().findOne({ slug });
 
 export const insertDepartment = async (input: NewDepartment): Promise<DepartmentDocument> => {
-  const result = await getDepartmentsCollection().insertOne(input);
-  return { _id: result.insertedId, ...input };
+  const document: DepartmentDocument = { _id: new ObjectId(), ...input };
+  await getDepartmentsCollection().insertOne(document);
+  return document;
 };
 
 export const updateDepartment = async (
