@@ -3,11 +3,13 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { connectDatabase, closeDatabase } from "./config/database.js";
 import { ensureUserIndexes } from "./modules/users/index.js";
+import { ensureDepartmentIndexes } from "./modules/departments/index.js";
 
 const startServer = async (): Promise<void> => {
     try {
         await connectDatabase();
         await ensureUserIndexes();
+        await ensureDepartmentIndexes();
 
         const server = app.listen(env.PORT, () => {
             console.log(`Medora API running on port ${env.PORT}`);
