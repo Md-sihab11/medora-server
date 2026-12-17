@@ -53,7 +53,7 @@ export const changeAppointmentStatus = asyncHandler(async (req: Request, res: Re
   } else {
     throw new AppError(403, "You cannot update this appointment");
   }
-  if (appointment.status !== "BOOKED") throw new AppError(409, "Only booked appointments can be updated");
+  if (appointment.status !== "BOOKED") throw new AppError(409, "Only booked appointments can be updated");\n  if (req.currentUser.role === "DOCTOR" && status === "COMPLETED" && appointment.endAt > new Date()) throw new AppError(409, "An appointment can be completed only after its scheduled end time");
   const updated = await updateAppointmentStatus(appointment._id, status);
   if (!updated) throw new AppError(409, "Appointment status changed by another request");
   if (status === "CANCELLED") await getSlotsCollection().updateOne({ _id: appointment.slotId, status: "BOOKED" }, { $set: { status: "AVAILABLE", updatedAt: new Date() } });
