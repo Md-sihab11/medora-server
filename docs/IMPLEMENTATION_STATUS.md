@@ -18,7 +18,8 @@ Updated: 2026-12-17
 - [x] Patient prescription retrieval
 - [x] Appointment-verified reviews and average rating aggregation
 - [x] Authenticated patient AI specialty navigation with emergency keyword fallback
-- [x] Admin user listing, suspension/reactivation and appointment listing\n- [x] Trusted one-time Admin seed script (`npm run admin:seed`)
+- [x] Admin user listing, suspension/reactivation and appointment listing
+- [x] Trusted one-time Admin seed script (`npm run admin:seed`)
 - [x] Operator analytics aggregations
 - [x] MongoDB indexes initialized at server startup
 - [x] Domain schema validation tests and `npm test` script
