@@ -1,0 +1,23 @@
+import type { Collection, ObjectId } from "mongodb";
+import { getDatabase } from "../../config/database.js";
+import type { AppointmentDocument } from "./appointment.types.js";
+const collection = (): Collection<AppointmentDocument> => getDatabase().collection("appointments");
+export const ensureAppointmentIndexes = async (): Promise<void> => {
+  await collection().createIndex({ patientId: 1, createdAt: -1 }, { name: "appointments_patient_created" });
+  await collection().createIndex({ doctorId: 1, startAt: 1 }, { name: "appointments_doctor_start" });
+  await collection().createIndex({ slotId: 1 }, { unique: true, name: "appointments_slot_unique" });
+};
+export const insertAppointment = async (doc: Omit<AppointmentDocument, "_id">): Promise<AppointmentDocument> => {
+  const result = await collection().insertOne(doc);
+  return { _id: result.insertedId, ...doc };
+};
+export const listPatientAppointments = (patientId: ObjectId): Promise<AppointmentDocument[]> =>
+  collection().find({ patientId }).sort({ startAt: -1 }).toArray();
+export const listDoctorAppointments = (doctorId: ObjectId): Promise<AppointmentDocument[]> =>
+  collection().find({ doctorId }).sort({ startAt: 1 }).toArray();
+export const findAppointmentById = (id: ObjectId): Promise<AppointmentDocument | null> =>
+  collection().findOne({ _id: id });
+export const updateAppointmentStatus = async (id: ObjectId, status: AppointmentDocument["status"]): Promise<AppointmentDocument | null> => {
+  await collection().updateOne({ _id: id }, { $set: { status, updatedAt: new Date() } });
+  return findAppointmentById(id);
+};
