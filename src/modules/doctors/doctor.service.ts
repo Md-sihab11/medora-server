@@ -20,13 +20,19 @@ export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Pr
   const user = await getUsersCollection().findOne({ _id: userObjectId });
   if (!user || user.role !== "PATIENT") throw new AppError(403, "Only patient accounts can apply as doctors");
   const now = new Date();
-  const doctor = await insertDoctor({
-    userId: userObjectId, departmentId, clinicIds, qualifications: input.qualifications,
-    experienceYears: input.experienceYears, consultationFee: input.consultationFee,
-    bio: input.bio, licenseNumber: input.licenseNumber,
-    verificationStatus: "PENDING_REVIEW", verificationNote: null,
-    createdAt: now, updatedAt: now, reviewedAt: null, reviewedBy: null,
-  });
+  let doctor: DoctorDocument;
+  try {
+    doctor = await insertDoctor({
+      userId: userObjectId, departmentId, clinicIds, qualifications: input.qualifications,
+      experienceYears: input.experienceYears, consultationFee: input.consultationFee,
+      bio: input.bio, licenseNumber: input.licenseNumber,
+      verificationStatus: "PENDING_REVIEW", verificationNote: null,
+      createdAt: now, updatedAt: now, reviewedAt: null, reviewedBy: null,
+    });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw new AppError(409, "A doctor application already exists for this account");
+    throw error;
+  }
   await getUsersCollection().updateOne({ _id: userObjectId, role: "PATIENT" }, { $set: { role: "DOCTOR", updatedAt: now } });
   return doctor;
 };
