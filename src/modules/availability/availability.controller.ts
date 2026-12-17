@@ -5,6 +5,7 @@ import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
+import type { SlotDocument } from "./availability.types.js";
 import { deleteAvailableSlot, getSlotsCollection, insertSlot, listAvailableSlots, listDoctorSlots, updateSlot } from "./availability.repository.js";
 
 export const createDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
@@ -63,7 +64,7 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
   }
   const overlapping = await getSlotsCollection().findOne({ _id: { $ne: slotId }, doctorId: doctor._id, startAt: { $lt: endAt }, endAt: { $gt: startAt } });
   if (overlapping) throw new AppError(409, "This slot overlaps another doctor slot");
-  let updated;
+  let updated: SlotDocument | null;
   try {
     updated = await updateSlot(slotId, doctor._id, { startAt, endAt });
   } catch (error) {
