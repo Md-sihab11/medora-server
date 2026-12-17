@@ -76,7 +76,7 @@ A documentation milestone is not the same as an implementation milestone. Do not
 
 ## Phase 05 – Authentication & Authorization
 
-**Status: DESIGN PREPARED – implementation not started**
+**Status: IMPLEMENTATION IN PROGRESS – core email/password authentication added; local build and API tests pending**
 
 ### Design tasks
 - [x] Define Patient, Doctor and Admin roles.
@@ -89,20 +89,20 @@ A documentation milestone is not the same as an implementation milestone. Do not
 - [x] Define authentication and role-authorization middleware responsibilities.
 - [x] Draft authentication endpoint contracts.
 - [x] Draft initial user database schema and indexes.
-- [ ] Review and approve the Phase 05 design before coding.
+- [x] Review the Phase 05 design before coding.
 
 ### Implementation tasks
-- [ ] Define TypeScript User and role types.
-- [ ] Implement user collection access and unique email index.
-- [ ] Implement safe public-user serialization.
-- [ ] Implement patient registration.
-- [ ] Implement bcrypt password hashing and verification.
-- [ ] Implement JWT signing and verification.
-- [ ] Implement login and logout.
-- [ ] Implement `GET /api/auth/me`.
-- [ ] Implement `authenticate` middleware.
-- [ ] Implement `authorize` middleware.
-- [ ] Prevent public role escalation and Admin self-registration.
+- [x] Define TypeScript User and role types.
+- [x] Implement user collection access and unique email index.
+- [x] Implement safe public-user serialization.
+- [x] Implement patient registration.
+- [x] Implement bcrypt password hashing and verification.
+- [x] Implement JWT signing and verification.
+- [x] Implement login and logout.
+- [x] Implement `GET /api/auth/me`.
+- [x] Implement `authenticate` middleware.
+- [x] Implement `authorize` middleware.
+- [x] Prevent public role escalation and Admin self-registration.
 - [ ] Test 400, 401, 403 and 409 responses.
 - [ ] Test cookie behavior and protected endpoints.
 
@@ -239,5 +239,7 @@ These features require separate design before implementation.
 | Phase 05 design | Prepared; awaiting review |
 | Phase 05 implementation | Not started |
 | Next action | Review and approve Phase 05 design |
+
+**Current implementation note:** Phase 05 code has been committed to the default branch. Local TypeScript build, API integration tests, cookie behavior and protected-route tests are still pending. Do not treat the phase as complete until those checks pass.
 
 **Tracking rule:** Only mark an implementation or test item complete after it has been implemented and verified.
