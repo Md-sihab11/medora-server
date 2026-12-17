@@ -1,4 +1,4 @@
-import type { Collection, ObjectId } from "mongodb";
+import type { Collection, Filter, ObjectId } from "mongodb";
 import { getDatabase } from "../../config/database.js";
 import type { DoctorDocument, NewDoctor } from "./doctor.types.js";
 
@@ -23,7 +23,7 @@ export const insertDoctor = async (input: NewDoctor): Promise<DoctorDocument> =>
 export const listPendingDoctors = (): Promise<DoctorDocument[]> =>
   getDoctorsCollection().find({ verificationStatus: "PENDING_REVIEW" }).sort({ createdAt: 1 }).toArray();
 export const listApprovedDoctors = (filter: { departmentId?: ObjectId; clinicId?: ObjectId }): Promise<DoctorDocument[]> => {
-  const query: Record<string, unknown> = { verificationStatus: "APPROVED" };
+  const query: Filter<DoctorDocument> = { verificationStatus: "APPROVED" };
   if (filter.departmentId) query.departmentId = filter.departmentId;
   if (filter.clinicId) query.clinicIds = filter.clinicId;
   return getDoctorsCollection().find(query).sort({ createdAt: -1 }).toArray();
