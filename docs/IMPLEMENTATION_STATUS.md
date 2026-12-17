@@ -2,45 +2,53 @@
 
 Updated: 2026-12-17
 
-## Code added to the default branch
+## Code committed to `main`
 
-- [x] Authentication and user profile module (pre-existing work)
+- [x] Authentication and user profile module (existing work)
 - [x] Department and clinic management
-- [x] Doctor application, admin review, approved-doctor guard
-- [x] Public doctor discovery with department/clinic/name/fee/experience filters, sorting and pagination
-- [x] Doctor availability slot create/read/update/delete and public slot discovery
+- [x] Doctor application, private credentials, Admin approval/rejection
+- [x] Approved-doctor authorization guard
+- [x] Public doctor discovery with name, department, clinic, fee and experience filters, sorting and pagination
+- [x] Doctor availability slot create/read/update/delete
+- [x] Slot overlap checks and unique doctor/start-time index
 - [x] Atomic slot reservation for appointment booking
 - [x] Patient appointment history and patient-owned cancellation
 - [x] Doctor appointment status workflow
-- [x] Prescription creation for completed doctor appointments and patient retrieval
+- [x] Prescription and consultation-note creation for completed appointments
+- [x] Patient prescription retrieval
 - [x] Appointment-verified reviews and average rating aggregation
-- [x] AI-assisted specialty navigation with emergency keyword fallback
-- [x] Admin user listing and suspension/reactivation
+- [x] Authenticated patient AI specialty navigation with emergency keyword fallback
+- [x] Admin user listing, suspension/reactivation and appointment listing
 - [x] Operator analytics aggregations
-- [x] Startup indexes for implemented collections
+- [x] MongoDB indexes initialized at server startup
 - [x] Domain schema validation tests and `npm test` script
-- [x] API reference and setup documentation
+- [x] API reference, README and implementation notes
+- [x] GitHub Actions CI workflow
 
-## Not verified yet
+## Automated verification
 
-The code has been committed to GitHub, but the user has not yet run a consolidated local build or test pass against the combined changes. Do not treat these items as production-ready until verified:
+- [x] `npm run build` passed in GitHub Actions on Node.js 24 at commit `af22aa1`.
+- [x] `npm test` passed in the same CI run.
+- [ ] Local MongoDB-backed API integration tests.
+- [ ] Authentication and role-authorization integration tests.
+- [ ] Concurrent booking and cancellation tests against MongoDB.
+- [ ] Doctor review race tests.
+- [ ] Medical-data authorization/privacy review.
+- [ ] Gemini integration with a real `GOOGLE_API_KEY`.
+- [ ] Production deployment and security review.
 
-- [ ] `npm run build`
-- [ ] `npm test`
-- [ ] API integration tests for authentication and role guards
-- [ ] Database integration tests for all CRUD workflows
-- [ ] Concurrent booking tests
-- [ ] Doctor review race tests
-- [ ] Medical-data authorization/privacy review
-- [ ] AI safety review and real-key Gemini integration check
-- [ ] Deployment and production configuration review
+The CI pass verifies TypeScript compilation and the included Zod schema tests. It does not prove that all database workflows or API permissions behave correctly against a live database.
 
-## Known scope limitations
+## Deliberately excluded
 
-- SSLCommerz/payment gateway is intentionally excluded.
-- No payment initialization, callbacks, IPN/webhook, transaction verification, refunds or revenue reports.
-- Revenue analytics returns `null` with an explanatory note.
-- Slot creation checks overlapping intervals, but this pre-insert check is not a cross-request transactional lock.
-- Email verification, password reset, refresh-token rotation, and Google OAuth are not implemented.
+- SSLCommerz sandbox/payment initialization.
+- Payment success/failure/cancel callbacks, IPN/webhook and transaction verification.
+- Refunds and revenue accounting. Analytics returns `revenue: null` with an explanatory note.
+
+## Remaining limitations
+
+- Email verification, password reset, refresh-token rotation and Google OAuth are not implemented.
 - Doctor resubmission after rejection is not implemented.
-- Full integration test infrastructure is still to be added.
+- Condition-based doctor search and geospatial distance ranking are not implemented.
+- Slot overlap checks are application-level checks, not a distributed transaction lock.
+- Full integration test infrastructure is still pending.
