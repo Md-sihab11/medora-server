@@ -69,7 +69,7 @@ export const searchDoctors = asyncHandler(async (req: Request, res: Response) =>
   if (minExperience !== undefined) filter.minExperience = minExperience;
   if (queryText) {
     const escaped = queryText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const matchingUsers = await getUsersCollection().find({ name: { $regex: escaped, $options: "i" } }).toArray();
+    const matchingUsers = await getUsersCollection().find({ role: "DOCTOR", accountStatus: "ACTIVE", name: { $regex: escaped, $options: "i" } }).toArray();
     filter.userIds = matchingUsers.map((user) => user._id);
     if (filter.userIds.length === 0) {
       sendResponse(res, 200, { success: true, message: "Doctors retrieved", data: [], meta: { page, limit, total: 0, pages: 0 } });
