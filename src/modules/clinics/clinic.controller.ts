@@ -30,7 +30,8 @@ export const createClinic = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const patchClinic = asyncHandler(async (req: Request, res: Response) => {
-  const clinicId = getRouteParam(req.params.id);\n  if (!clinicId || !ObjectId.isValid(clinicId)) throw new AppError(400, "Invalid clinic id");
+  const clinicId = getRouteParam(req.params.id);
+  if (!clinicId || !ObjectId.isValid(clinicId)) throw new AppError(400, "Invalid clinic id");
   const clinic = await updateClinic(
     new ObjectId(clinicId),
     req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; isActive?: boolean }
