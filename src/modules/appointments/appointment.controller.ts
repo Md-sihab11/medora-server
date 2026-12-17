@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
 import { getSlotsCollection } from "../availability/availability.repository.js";
 import { findAppointmentById, insertAppointment, listDoctorAppointments, listPatientAppointments, updateAppointmentStatus } from "./appointment.repository.js";
@@ -41,8 +42,8 @@ export const getMyAppointments = asyncHandler(async (req: Request, res: Response
 });
 
 export const changeAppointmentStatus = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid appointment request");
-  const appointment = await findAppointmentById(new ObjectId(req.params.id));
+  const appointmentId = getRouteParam(req.params.id);\n  if (!req.currentUser || !appointmentId || !ObjectId.isValid(appointmentId)) throw new AppError(400, "Invalid appointment request");
+  const appointment = await findAppointmentById(new ObjectId(appointmentId));
   if (!appointment) throw new AppError(404, "Appointment not found");
   const status = (req.body as { status: "COMPLETED" | "CANCELLED" }).status;
   if (req.currentUser.role === "DOCTOR") {
