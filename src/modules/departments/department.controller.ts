@@ -36,7 +36,8 @@ export const createDepartment = asyncHandler(async (req: Request, res: Response)
 });
 
 export const patchDepartment = asyncHandler(async (req: Request, res: Response) => {
-  const departmentId = getRouteParam(req.params.id);\n  if (!departmentId || !ObjectId.isValid(departmentId)) throw new AppError(400, "Invalid department id");
+  const departmentId = getRouteParam(req.params.id);
+  if (!departmentId || !ObjectId.isValid(departmentId)) throw new AppError(400, "Invalid department id");
   const changes = req.body as { name?: string; slug?: string; description?: string; isActive?: boolean };
   if (changes.slug) {
     const existing = await findDepartmentBySlug(changes.slug);
