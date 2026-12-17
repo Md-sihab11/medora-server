@@ -1,0 +1,26 @@
+import app from "./app.js";
+import { env } from "./config/env.js";
+import { connectDatabase, closeDatabase } from "./config/database.js";
+const startServer = async () => {
+    try {
+        await connectDatabase();
+        const server = app.listen(env.PORT, () => {
+            console.log(`Medora API running on port ${env.PORT}`);
+        });
+        const shutdown = async () => {
+            console.log("Shutting down Medora API...");
+            server.close(async () => {
+                await closeDatabase();
+                process.exit(0);
+            });
+        };
+        process.on("SIGINT", shutdown);
+        process.on("SIGTERM", shutdown);
+    }
+    catch (error) {
+        console.error("Failed to start Medora API:", error);
+        process.exit(1);
+    }
+};
+void startServer();
+//# sourceMappingURL=server.js.map

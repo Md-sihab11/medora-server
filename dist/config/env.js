@@ -1,0 +1,21 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+dotenv.config();
+const envSchema = z.object({
+    NODE_ENV: z
+        .enum(["development", "production", "test"])
+        .default("development"),
+    PORT: z.coerce.number().default(5000),
+    MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+    DB_NAME: z.string().min(1, "DB_NAME is required"),
+    JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+    JWT_EXPIRES_IN: z.string().default("7d"),
+    CLIENT_URL: z.string().url(),
+});
+const parsedEnv = envSchema.safeParse(process.env);
+if (!parsedEnv.success) {
+    console.error("Invalid environment variables:", parsedEnv.error.flatten().fieldErrors);
+    throw new Error("Environment validation failed");
+}
+export const env = parsedEnv.data;
+//# sourceMappingURL=env.js.map
