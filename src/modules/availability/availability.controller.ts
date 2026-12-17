@@ -52,7 +52,8 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
 });
 
 export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
-  const slotParam = getRouteParam(req.params.id);\n  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
+  const slotParam = getRouteParam(req.params.id);
+  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
   const slotId = new ObjectId(slotParam);
   const current = await getSlotsCollection().findOne({ _id: slotId, doctorId: doctor._id, status: "AVAILABLE", startAt: { $gt: new Date() } });
@@ -77,7 +78,8 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
 });
 
 export const removeDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
-  const slotParam = getRouteParam(req.params.id);\n  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
+  const slotParam = getRouteParam(req.params.id);
+  if (!req.currentUser || !slotParam || !ObjectId.isValid(slotParam)) throw new AppError(400, "Invalid slot request");
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
   const removed = await deleteAvailableSlot(new ObjectId(slotParam), doctor._id);
   if (!removed) throw new AppError(404, "Future available slot not found");
