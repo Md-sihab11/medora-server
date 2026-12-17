@@ -18,6 +18,7 @@ export const listDoctorAppointments = (doctorId: ObjectId): Promise<AppointmentD
 export const findAppointmentById = (id: ObjectId): Promise<AppointmentDocument | null> =>
   collection().findOne({ _id: id });
 export const updateAppointmentStatus = async (id: ObjectId, status: AppointmentDocument["status"]): Promise<AppointmentDocument | null> => {
-  await collection().updateOne({ _id: id, status: "BOOKED" }, { $set: { status, updatedAt: new Date() } });
+  const result = await collection().updateOne({ _id: id, status: "BOOKED" }, { $set: { status, updatedAt: new Date() } });
+  if (result.matchedCount === 0) return null;
   return findAppointmentById(id);
 };
