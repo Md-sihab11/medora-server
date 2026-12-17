@@ -8,7 +8,7 @@ Updated: 2026-12-17
 - [x] Department and clinic management
 - [x] Doctor application, admin review, approved-doctor guard
 - [x] Public doctor discovery with department/clinic/name/fee/experience filters, sorting and pagination
-- [x] Doctor availability slot creation and public slot discovery
+- [x] Doctor availability slot create/read/update/delete and public slot discovery
 - [x] Atomic slot reservation for appointment booking
 - [x] Patient appointment history and patient-owned cancellation
 - [x] Doctor appointment status workflow
