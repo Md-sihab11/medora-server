@@ -1,0 +1,38 @@
+import type { Collection } from "mongodb";
+import { getDatabase } from "../../config/database.js";
+import type { NewUser, UserDocument } from "./user.types.js";
+
+const USERS_COLLECTION = "users";
+
+export const getUsersCollection = (): Collection<UserDocument> =>
+  getDatabase().collection<UserDocument>(USERS_COLLECTION);
+
+export const ensureUserIndexes = async (): Promise<void> => {
+  const users = getUsersCollection();
+
+  await users.createIndex(
+    { email: 1 },
+    { unique: true, name: "users_email_unique" }
+  );
+
+  await users.createIndex(
+    { role: 1, accountStatus: 1 },
+    { name: "users_role_account_status" }
+  );
+};
+
+export const findUserByEmail = async (
+  email: string
+): Promise<UserDocument | null> =>
+  getUsersCollection().findOne({ email: email.trim().toLowerCase() });
+
+export const findUserById = async (
+  id: UserDocument["_id"]
+): Promise<UserDocument | null> => getUsersCollection().findOne({ _id: id });
+
+export const insertUser = async (
+  user: NewUser
+): Promise<UserDocument["_id"]> => {
+  const result = await getUsersCollection().insertOne(user as UserDocument);
+  return result.insertedId;
+};
