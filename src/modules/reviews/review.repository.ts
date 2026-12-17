@@ -1,4 +1,4 @@
-import type { Collection, ObjectId } from "mongodb";
+import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "../../config/database.js";
 import type { ReviewDocument } from "./review.types.js";
 const collection = (): Collection<ReviewDocument> => getDatabase().collection("reviews");
