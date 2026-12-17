@@ -18,6 +18,8 @@ const safeFallback = (symptoms: string): { suggestedDepartments: string[]; urgen
 };
 
 export const triageSymptoms = async (input: { symptoms: string; age?: number; duration?: string }) => {
+  const emergency = /severe chest pain|difficulty breathing|unconscious|heavy bleeding|stroke|শ্বাস নিতে কষ্ট|অজ্ঞান/i.test(input.symptoms);
+  if (emergency) return { ...safeFallback(input.symptoms), urgency: "EMERGENCY", source: "RULE_BASED_FALLBACK" as const };
   if (!env.GOOGLE_API_KEY) return { ...safeFallback(input.symptoms), source: "RULE_BASED_FALLBACK" as const };
   const ai = new GoogleGenAI({ apiKey: env.GOOGLE_API_KEY });
   const prompt = [
