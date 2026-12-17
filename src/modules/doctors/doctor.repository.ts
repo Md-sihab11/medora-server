@@ -63,9 +63,10 @@ export const updateDoctorReview = async (
   reviewerId: ObjectId,
   note: string | null
 ): Promise<DoctorDocument | null> => {
-  await getDoctorsCollection().updateOne(
+  const result = await getDoctorsCollection().updateOne(
     { _id: id, verificationStatus: "PENDING_REVIEW" },
     { $set: { verificationStatus: status, verificationNote: note, reviewedAt: new Date(), reviewedBy: reviewerId, updatedAt: new Date() } }
   );
+  if (result.matchedCount === 0) return null;
   return findDoctorById(id);
 };
