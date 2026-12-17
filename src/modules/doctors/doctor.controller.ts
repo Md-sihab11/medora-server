@@ -26,7 +26,7 @@ export const getPendingDoctors = asyncHandler(async (_req: Request, res: Respons
   const doctors = await listPendingDoctors();
   const data = await Promise.all(doctors.map(async (doctor) => {
     const user = await findUserById(doctor.userId);
-    return { id: doctor._id.toString(), name: user?.name ?? "Unknown", email: user?.email ?? null, departmentId: doctor.departmentId.toString(), qualifications: doctor.qualifications, experienceYears: doctor.experienceYears, verificationStatus: doctor.verificationStatus, createdAt: doctor.createdAt };
+    return { id: doctor._id.toString(), name: user?.name ?? "Unknown", email: user?.email ?? null, departmentId: doctor.departmentId.toString(), clinicIds: doctor.clinicIds.map((id) => id.toString()), qualifications: doctor.qualifications, experienceYears: doctor.experienceYears, consultationFee: doctor.consultationFee, bio: doctor.bio, licenseNumber: doctor.licenseNumber, verificationStatus: doctor.verificationStatus, createdAt: doctor.createdAt };
   }));
   sendResponse(res, 200, { success: true, message: "Pending applications retrieved", data });
 });
