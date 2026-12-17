@@ -5,7 +5,7 @@ import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
-import { insertSlot, listAvailableSlots, listDoctorSlots } from "./availability.repository.js";
+import { getSlotsCollection, insertSlot, listAvailableSlots, listDoctorSlots } from "./availability.repository.js";
 
 export const createDoctorSlot = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
@@ -16,7 +16,7 @@ export const createDoctorSlot = asyncHandler(async (req: Request, res: Response)
   const startAt = new Date(req.body.startAt as string);
   const endAt = new Date(req.body.endAt as string);
   if (startAt <= new Date() || endAt.getTime() - startAt.getTime() < 15 * 60 * 1000 || endAt.getTime() - startAt.getTime() > 4 * 60 * 60 * 1000) throw new AppError(400, "Slot must be in the future and between 15 minutes and 4 hours");
-  const overlapping = await (await import("./availability.repository.js")).getSlotsCollection().findOne({ doctorId: doctor._id, startAt: { $lt: endAt }, endAt: { $gt: startAt } });
+  const overlapping = await getSlotsCollection().findOne({ doctorId: doctor._id, startAt: { $lt: endAt }, endAt: { $gt: startAt } });
   if (overlapping) throw new AppError(409, "This slot overlaps an existing doctor slot");
   try {
     const now = new Date();
