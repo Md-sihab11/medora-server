@@ -67,14 +67,16 @@ export const searchDoctors = asyncHandler(async (req: Request, res: Response) =>
   if (minFee !== undefined) filter.minFee = minFee;
   if (maxFee !== undefined) filter.maxFee = maxFee;
   if (minExperience !== undefined) filter.minExperience = minExperience;
+  const userFilter: { role: "DOCTOR"; accountStatus: "ACTIVE"; name?: { $regex: string; $options: "i" } } = { role: "DOCTOR", accountStatus: "ACTIVE" };
   if (queryText) {
     const escaped = queryText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const matchingUsers = await getUsersCollection().find({ role: "DOCTOR", accountStatus: "ACTIVE", name: { $regex: escaped, $options: "i" } }).toArray();
-    filter.userIds = matchingUsers.map((user) => user._id);
-    if (filter.userIds.length === 0) {
-      sendResponse(res, 200, { success: true, message: "Doctors retrieved", data: [], meta: { page, limit, total: 0, pages: 0 } });
-      return;
-    }
+    userFilter.name = { $regex: escaped, $options: "i" };
+  }
+  const matchingUsers = await getUsersCollection().find(userFilter).toArray();
+  filter.userIds = matchingUsers.map((user) => user._id);
+  if (filter.userIds.length === 0) {
+    sendResponse(res, 200, { success: true, message: "Doctors retrieved", data: [], meta: { page, limit, total: 0, pages: 0 } });
+    return;
   }
   const [doctors, total] = await Promise.all([listApprovedDoctors(filter), countApprovedDoctors(filter)]);
   const data = await Promise.all(doctors.map(async (doctor) => {
