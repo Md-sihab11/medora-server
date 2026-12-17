@@ -1,9 +1,10 @@
 import type { Request, Response } from "express";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getUsersCollection } from "../users/user.repository.js";
+import type { UserDocument } from "../users/user.types.js";
 
 export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   const page = Math.max(1, Number(req.query.page) || 1);
@@ -12,7 +13,7 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
   if (role && !["PATIENT", "DOCTOR", "ADMIN"].includes(role)) throw new AppError(400, "Invalid role filter");
   if (status && !["ACTIVE", "SUSPENDED"].includes(status)) throw new AppError(400, "Invalid status filter");
-  const filter: Record<string, unknown> = {};
+  const filter: Filter<UserDocument> = {};
   if (role) filter.role = role;
   if (status) filter.accountStatus = status;
   const users = await getUsersCollection().find(filter, { projection: { passwordHash: 0 } }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
