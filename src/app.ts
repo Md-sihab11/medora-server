@@ -14,6 +14,11 @@ import { clinicRoutes } from "./modules/clinics/index.js";
 import { doctorRoutes, adminDoctorRoutes } from "./modules/doctors/index.js";
 import { availabilityRoutes } from "./modules/availability/index.js";
 import { appointmentRoutes } from "./modules/appointments/index.js";
+import { prescriptionRoutes } from "./modules/prescriptions/index.js";
+import { reviewRoutes } from "./modules/reviews/index.js";
+import { aiRoutes } from "./modules/ai/index.js";
+import { adminRoutes } from "./modules/admin/index.js";
+import { analyticsRoutes } from "./modules/analytics/index.js";
 
 const app = express();
 
@@ -38,6 +43,11 @@ app.use("/api/doctors", doctorRoutes);
 app.use("/api/admin/doctors", adminDoctorRoutes);
 app.use("/api/availability", availabilityRoutes);
 app.use("/api/appointments", appointmentRoutes);
+app.use("/api/prescriptions", prescriptionRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/ai", aiRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 
 app.get("/", (_req, res) => {
