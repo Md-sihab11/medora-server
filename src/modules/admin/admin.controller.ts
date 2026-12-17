@@ -4,6 +4,8 @@ import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getUsersCollection } from "../users/user.repository.js";
+import { getDatabase } from "../../config/database.js";
+import type { AppointmentDocument } from "../appointments/appointment.types.js";
 import type { UserDocument } from "../users/user.types.js";
 
 export const listUsers = asyncHandler(async (req: Request, res: Response) => {
@@ -29,4 +31,29 @@ export const updateUserStatus = asyncHandler(async (req: Request, res: Response)
   const result = await getUsersCollection().updateOne({ _id: new ObjectId(req.params.id), role: { $ne: "ADMIN" } }, { $set: { accountStatus: status, updatedAt: new Date() } });
   if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
   sendResponse(res, 200, { success: true, message: "User account status updated", data: { id: req.params.id, accountStatus: status } });
+});
+
+export const listAppointments = asyncHandler(async (req: Request, res: Response) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const status = typeof req.query.status === "string" ? req.query.status : undefined;
+  if (status && !["BOOKED", "COMPLETED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid appointment status");
+  const filter: Filter<AppointmentDocument> = {};
+  if (status) filter.status = status as AppointmentDocument["status"];
+  const appointments = getDatabase().collection<AppointmentDocument>("appointments");
+  const [records, total] = await Promise.all([
+    appointments.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+    appointments.countDocuments(filter),
+  ]);
+  sendResponse(res, 200, {
+    success: true,
+    message: "Appointments retrieved for administration",
+    data: records.map((a) => ({
+      id: a._id.toString(), patientId: a.patientId.toString(), doctorId: a.doctorId.toString(),
+      slotId: a.slotId.toString(), clinicId: a.clinicId.toString(),
+      startAt: a.startAt, endAt: a.endAt, status: a.status,
+      paymentStatus: a.paymentStatus, createdAt: a.createdAt,
+    })),
+    meta: { page, limit, total, pages: Math.ceil(total / limit) },
+  });
 });
