@@ -25,7 +25,8 @@ export const createReview = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const getDoctorReviews = asyncHandler(async (req: Request, res: Response) => {
-  const doctorParam = getRouteParam(req.params.doctorId);\n  if (!doctorParam || !ObjectId.isValid(doctorParam)) throw new AppError(400, "Invalid doctor id");
+  const doctorParam = getRouteParam(req.params.doctorId);
+  if (!doctorParam || !ObjectId.isValid(doctorParam)) throw new AppError(400, "Invalid doctor id");
   const doctorId = new ObjectId(doctorParam);
   const doctor = await findDoctorById(doctorId);
   if (!doctor || doctor.verificationStatus !== "APPROVED") throw new AppError(404, "Doctor not found");
