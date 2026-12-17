@@ -7,8 +7,9 @@ export const ensurePrescriptionIndexes = async (): Promise<void> => {
   await collection().createIndex({ patientId: 1, createdAt: -1 }, { name: "prescriptions_patient_created" });
 };
 export const insertPrescription = async (doc: Omit<PrescriptionDocument, "_id">): Promise<PrescriptionDocument> => {
-  const result = await collection().insertOne(doc);
-  return { _id: result.insertedId, ...doc };
+  const document: PrescriptionDocument = { _id: new ObjectId(), ...doc };
+  await collection().insertOne(document);
+  return document;
 };
 export const listPrescriptionsForPatient = (patientId: ObjectId): Promise<PrescriptionDocument[]> =>
   collection().find({ patientId }).sort({ createdAt: -1 }).toArray();
