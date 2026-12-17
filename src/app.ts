@@ -10,6 +10,7 @@ import { env } from "./config/env.js";
 import { authRoutes } from "./modules/auth/index.js";
 import { userRoutes } from "./modules/users/index.js";
 import { departmentRoutes } from "./modules/departments/index.js";
+import { clinicRoutes } from "./modules/clinics/index.js";
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/departments", departmentRoutes);
+app.use("/api/clinics", clinicRoutes);
 
 
 app.get("/", (_req, res) => {
