@@ -27,8 +27,9 @@ export const findClinicById = (id: ObjectId): Promise<ClinicDocument | null> =>
   getClinicsCollection().findOne({ _id: id });
 
 export const insertClinic = async (input: NewClinic): Promise<ClinicDocument> => {
-  const result = await getClinicsCollection().insertOne(input);
-  return { _id: result.insertedId, ...input };
+  const document: ClinicDocument = { _id: new ObjectId(), ...input };
+  await getClinicsCollection().insertOne(document);
+  return document;
 };
 
 export const updateClinic = async (
