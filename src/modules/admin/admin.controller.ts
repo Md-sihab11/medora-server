@@ -1,0 +1,31 @@
+import type { Request, Response } from "express";
+import { ObjectId } from "mongodb";
+import { AppError } from "../../application/errors/app-error.js";
+import { asyncHandler } from "../../lib/async-handler.js";
+import { sendResponse } from "../../lib/api-response.js";
+import { getUsersCollection } from "../users/user.repository.js";
+
+export const listUsers = asyncHandler(async (req: Request, res: Response) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const role = typeof req.query.role === "string" ? req.query.role : undefined;
+  const status = typeof req.query.status === "string" ? req.query.status : undefined;
+  if (role && !["PATIENT", "DOCTOR", "ADMIN"].includes(role)) throw new AppError(400, "Invalid role filter");
+  if (status && !["ACTIVE", "SUSPENDED"].includes(status)) throw new AppError(400, "Invalid status filter");
+  const filter: Record<string, unknown> = {};
+  if (role) filter.role = role;
+  if (status) filter.accountStatus = status;
+  const users = await getUsersCollection().find(filter, { projection: { passwordHash: 0 } }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
+  const total = await getUsersCollection().countDocuments(filter);
+  sendResponse(res, 200, { success: true, message: "Users retrieved", data: users.map((u) => ({ id: u._id.toString(), name: u.name, email: u.email, role: u.role, accountStatus: u.accountStatus, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt })), meta: { page, limit, total, pages: Math.ceil(total / limit) } });
+});
+
+export const updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
+  if (!ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid user id");
+  if (!req.currentUser) throw new AppError(401, "Authentication required");
+  if (req.currentUser.id === req.params.id) throw new AppError(400, "You cannot change your own account status");
+  const status = (req.body as { accountStatus: "ACTIVE" | "SUSPENDED" }).accountStatus;
+  const result = await getUsersCollection().updateOne({ _id: new ObjectId(req.params.id), role: { $ne: "ADMIN" } }, { $set: { accountStatus: status, updatedAt: new Date() } });
+  if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
+  sendResponse(res, 200, { success: true, message: "User account status updated", data: { id: req.params.id, accountStatus: status } });
+});
