@@ -28,7 +28,7 @@ export const listApprovedDoctors = (filter: { departmentId?: ObjectId; clinicId?
   if (filter.clinicId) query.clinicIds = filter.clinicId;
   return getDoctorsCollection().find(query).sort({ createdAt: -1 }).toArray();
 };
-export const reviewDoctor = async (
+export const updateDoctorReview = async (
   id: ObjectId,
   status: "APPROVED" | "REJECTED",
   reviewerId: ObjectId,
