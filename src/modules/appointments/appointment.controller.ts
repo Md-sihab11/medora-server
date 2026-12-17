@@ -44,11 +44,18 @@ export const changeAppointmentStatus = asyncHandler(async (req: Request, res: Re
   if (!req.currentUser || !ObjectId.isValid(req.params.id ?? "")) throw new AppError(400, "Invalid appointment request");
   const appointment = await findAppointmentById(new ObjectId(req.params.id));
   if (!appointment) throw new AppError(404, "Appointment not found");
-  const doctor = await ensureApprovedDoctor(req.currentUser.id);
-  if (!appointment.doctorId.equals(doctor._id)) throw new AppError(403, "You cannot update this appointment");
-  if (appointment.status !== "BOOKED") throw new AppError(409, "Only booked appointments can be updated");
   const status = (req.body as { status: "COMPLETED" | "CANCELLED" }).status;
+  if (req.currentUser.role === "DOCTOR") {
+    const doctor = await ensureApprovedDoctor(req.currentUser.id);
+    if (!appointment.doctorId.equals(doctor._id)) throw new AppError(403, "You cannot update this appointment");
+  } else if (req.currentUser.role === "PATIENT") {
+    if (status !== "CANCELLED" || !appointment.patientId.equals(new ObjectId(req.currentUser.id))) throw new AppError(403, "Patients may only cancel their own appointments");
+  } else {
+    throw new AppError(403, "You cannot update this appointment");
+  }
+  if (appointment.status !== "BOOKED") throw new AppError(409, "Only booked appointments can be updated");
   const updated = await updateAppointmentStatus(appointment._id, status);
+  if (!updated) throw new AppError(409, "Appointment status changed by another request");
   if (status === "CANCELLED") await getSlotsCollection().updateOne({ _id: appointment.slotId, status: "BOOKED" }, { $set: { status: "AVAILABLE", updatedAt: new Date() } });
   sendResponse(res, 200, { success: true, message: "Appointment updated", data: { id: updated?._id.toString(), status: updated?.status } });
 });
