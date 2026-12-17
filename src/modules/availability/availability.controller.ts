@@ -63,7 +63,13 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
   }
   const overlapping = await getSlotsCollection().findOne({ _id: { $ne: slotId }, doctorId: doctor._id, startAt: { $lt: endAt }, endAt: { $gt: startAt } });
   if (overlapping) throw new AppError(409, "This slot overlaps another doctor slot");
-  const updated = await updateSlot(slotId, doctor._id, { startAt, endAt });
+  let updated;
+  try {
+    updated = await updateSlot(slotId, doctor._id, { startAt, endAt });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw new AppError(409, "A slot already exists at this start time");
+    throw error;
+  }
   if (!updated) throw new AppError(409, "Slot could not be updated");
   sendResponse(res, 200, { success: true, message: "Availability slot updated", data: { id: updated._id.toString(), startAt: updated.startAt, endAt: updated.endAt, status: updated.status } });
 });
