@@ -33,6 +33,6 @@ export const findUserById = async (
 export const insertUser = async (
   user: NewUser
 ): Promise<UserDocument["_id"]> => {
-  const result = await getUsersCollection().insertOne(user as UserDocument);
+  const result = await getUsersCollection().insertOne(user);
   return result.insertedId;
 };
