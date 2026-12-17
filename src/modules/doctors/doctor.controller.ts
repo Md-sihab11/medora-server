@@ -41,7 +41,10 @@ export const searchDoctors = asyncHandler(async (req: Request, res: Response) =>
   const department = typeof req.query.departmentId === "string" ? req.query.departmentId : undefined;
   const clinic = typeof req.query.clinicId === "string" ? req.query.clinicId : undefined;
   if ((department && !ObjectId.isValid(department)) || (clinic && !ObjectId.isValid(clinic))) throw new AppError(400, "Invalid filter id");
-  const doctors = await listApprovedDoctors({ departmentId: department ? new ObjectId(department) : undefined, clinicId: clinic ? new ObjectId(clinic) : undefined });
+  const filter: { departmentId?: ObjectId; clinicId?: ObjectId } = {};
+  if (department) filter.departmentId = new ObjectId(department);
+  if (clinic) filter.clinicId = new ObjectId(clinic);
+  const doctors = await listApprovedDoctors(filter);
   const data = await Promise.all(doctors.map(async (doctor) => {
     const user = await findUserById(doctor.userId);
     return user ? toPublicDoctor(doctor, user.name) : null;
