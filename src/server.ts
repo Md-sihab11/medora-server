@@ -10,6 +10,7 @@ import { ensureAvailabilityIndexes } from "./modules/availability/index.js";
 import { ensureAppointmentIndexes } from "./modules/appointments/index.js";
 import { ensurePrescriptionIndexes } from "./modules/prescriptions/index.js";
 import { ensureReviewIndexes } from "./modules/reviews/index.js";
+import { ensurePaymentIndexes } from "./modules/payments/index.js";
 
 const startServer = async (): Promise<void> => {
     try {
@@ -20,6 +21,7 @@ const startServer = async (): Promise<void> => {
         await ensureDoctorIndexes();
         await ensureAvailabilityIndexes();
         await ensureAppointmentIndexes();
+        await ensurePaymentIndexes();
         await ensurePrescriptionIndexes();
         await ensureReviewIndexes();
 

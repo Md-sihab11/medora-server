@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../application/errors/app-error.js";
 import { env } from "../config/env.js";
 import { AUTH_COOKIE_NAME } from "../config/security.js";
-import { findUserById } from "../modules/users/index.js";
+import { findUserById } from "../modules/users/user.repository.js";
 
 export const authenticate = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   try {

@@ -1,1 +1,1 @@
-{"version":3,"file":"security.js","sourceRoot":"","sources":["../../src/config/security.ts"],"names":[],"mappings":""}
+{"version":3,"file":"security.js","sourceRoot":"","sources":["../../src/config/security.ts"],"names":[],"mappings":"AACA,OAAO,EAAE,GAAG,EAAE,MAAM,UAAU,CAAC;AAE/B,MAAM,CAAC,MAAM,gBAAgB,GAAG,qBAAqB,CAAC;AAEtD,MAAM,CAAC,MAAM,iBAAiB,GAAkB;IAC9C,QAAQ,EAAE,IAAI;IACd,MAAM,EAAE,GAAG,CAAC,QAAQ,KAAK,YAAY;IACrC,QAAQ,EAAE,KAAK;IACf,IAAI,EAAE,GAAG;CACV,CAAC"}

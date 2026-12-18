@@ -1,9 +1,27 @@
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { connectDatabase, closeDatabase } from "./config/database.js";
+import { ensureUserIndexes } from "./modules/users/index.js";
+import { ensureDepartmentIndexes } from "./modules/departments/index.js";
+import { ensureClinicIndexes } from "./modules/clinics/index.js";
+import { ensureDoctorIndexes } from "./modules/doctors/index.js";
+import { ensureAvailabilityIndexes } from "./modules/availability/index.js";
+import { ensureAppointmentIndexes } from "./modules/appointments/index.js";
+import { ensurePrescriptionIndexes } from "./modules/prescriptions/index.js";
+import { ensureReviewIndexes } from "./modules/reviews/index.js";
+import { ensurePaymentIndexes } from "./modules/payments/index.js";
 const startServer = async () => {
     try {
         await connectDatabase();
+        await ensureUserIndexes();
+        await ensureDepartmentIndexes();
+        await ensureClinicIndexes();
+        await ensureDoctorIndexes();
+        await ensureAvailabilityIndexes();
+        await ensureAppointmentIndexes();
+        await ensurePaymentIndexes();
+        await ensurePrescriptionIndexes();
+        await ensureReviewIndexes();
         const server = app.listen(env.PORT, () => {
             console.log(`Medora API running on port ${env.PORT}`);
         });

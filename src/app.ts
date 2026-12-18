@@ -19,6 +19,7 @@ import { reviewRoutes } from "./modules/reviews/index.js";
 import { aiRoutes } from "./modules/ai/index.js";
 import { adminRoutes } from "./modules/admin/index.js";
 import { analyticsRoutes } from "./modules/analytics/index.js";
+import { paymentRoutes } from "./modules/payments/index.js";
 
 const app = express();
 
@@ -29,6 +30,13 @@ app.use(
         origin: env.CLIENT_URL,
         credentials: true,
     })
+);
+
+
+// Stripe webhook must receive raw body
+app.use(
+    "/api/payments/webhook",
+    express.raw({ type: "application/json" })
 );
 
 app.use(express.json());
@@ -48,6 +56,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/payments", paymentRoutes);
 
 
 app.get("/", (_req, res) => {
