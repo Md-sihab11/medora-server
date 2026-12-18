@@ -4,7 +4,8 @@ import { createDepartmentSchema, updateDepartmentSchema } from "../../src/module
 import { createClinicSchema } from "../../src/modules/clinics/clinic.schemas.js";
 import { applyDoctorSchema, reviewDoctorSchema } from "../../src/modules/doctors/doctor.schemas.js";
 import { createSlotSchema } from "../../src/modules/availability/availability.schemas.js";
-import { bookAppointmentSchema } from "../../src/modules/appointments/appointment.schemas.js";
+import { bookAppointmentSchema, appointmentStatusSchema } from "../../src/modules/appointments/appointment.schemas.js";
+import { createCheckoutSchema } from "../../src/modules/payments/payment.schemas.js";
 import { createPrescriptionSchema } from "../../src/modules/prescriptions/prescription.schemas.js";
 import { createReviewSchema } from "../../src/modules/reviews/review.schemas.js";
 import { triageSchema } from "../../src/modules/ai/triage.schemas.js";
@@ -39,6 +40,19 @@ test("slot schema requires end time after start time", () => {
 test("appointment booking accepts a slot reference and rejects client-owned identifiers", () => {
   assert.equal(bookAppointmentSchema.safeParse({ slotId: "507f1f77bcf86cd799439012", reason: "Regular consultation" }).success, true);
   assert.equal(bookAppointmentSchema.safeParse({ slotId: "507f1f77bcf86cd799439012", reason: "Regular consultation", patientId: "507f1f77bcf86cd799439013" }).success, false);
+});
+
+test("appointment status schema only accepts supported state transitions", () => {
+  assert.equal(appointmentStatusSchema.safeParse({ status: "COMPLETED" }).success, true);
+  assert.equal(appointmentStatusSchema.safeParse({ status: "CANCELLED" }).success, true);
+  assert.equal(appointmentStatusSchema.safeParse({ status: "PAID" }).success, false);
+  assert.equal(appointmentStatusSchema.safeParse({ status: "CANCELLED", paymentStatus: "PAID" }).success, false);
+});
+
+test("payment checkout schema accepts a valid appointment ID only", () => {
+  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012" }).success, true);
+  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "not-an-object-id" }).success, false);
+  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012", amount: 1 }).success, false);
 });
 
 test("prescription schema validates medicine instructions", () => {

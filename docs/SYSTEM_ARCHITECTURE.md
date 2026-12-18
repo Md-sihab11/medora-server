@@ -3,8 +3,8 @@
 **Project:** Medora Healthcare Platform  
 **Architecture style:** Modular Monolith  
 **Backend:** Express.js 5 + TypeScript + MongoDB Native Driver  
-**Status:** Existing foundation plus planned module boundaries  
-**Last updated:** 2026-12-17
+**Status:** Modular monolith implemented; integration and production verification remain pending  
+**Last updated:** 2026-12-18
 
 ## 1. Architecture Overview
 
@@ -27,8 +27,8 @@ The backend is developed separately from the planned Next.js frontend.
 | Security headers | Helmet |
 | Cross-origin requests | cors |
 | Cookie parsing | cookie-parser |
-| AI provider SDK | Google GenAI SDK (installed; integration is a later phase) |
-| Payment SDK | sslcommerz-lts (installed; integration is a later phase) |
+| AI provider SDK | Google GenAI SDK (optional, with rule-based fallback) |
+| Payment SDK | Stripe SDK (optional hosted Checkout integration) |
 
 ## 2. Current Backend Foundation
 
@@ -44,11 +44,11 @@ The repository currently contains these implemented foundation files:
 - `src/lib/async-handler.ts`: asynchronous handler utility.
 - `src/application/errors/app-error.ts`: application error class.
 
-The current application has a root endpoint. Feature API routes have not yet been mounted.
+Feature API modules are mounted under `/api`; `GET /health` checks MongoDB connectivity.
 
-## 3. Planned Module Boundaries
+## 3. Current Module Boundaries
 
-The following are planned modules, not a claim that all module folders or files already exist.
+The following modules currently exist in `src/modules`: 
 
 | Module | Responsibility |
 |---|---|
@@ -57,9 +57,9 @@ The following are planned modules, not a claim that all module folders or files 
 | `doctors` | Doctor profiles, applications and verification lifecycle. |
 | `departments` | Medical department/specialty data. |
 | `clinics` | Clinic and location management. |
-| `slots` | Doctor availability and time slots. |
+| `availability` | Doctor availability and time slots. |
 | `appointments` | Booking and appointment lifecycle. |
-| `payments` | SSLCommerz payment initialization and verification. |
+| `payments` | Stripe Checkout, signed webhook processing and payment status. |
 | `prescriptions` | Prescriptions and consultation notes. |
 | `reviews` | Patient reviews and doctor ratings. |
 | `ai-assistant` | AI-guided triage and specialist/department suggestions. |
@@ -68,7 +68,7 @@ The following are planned modules, not a claim that all module folders or files 
 
 Each feature module should keep its route/controller/service/data-access responsibilities cohesive. Avoid creating an elaborate abstraction for simple operations; add layers where they provide a clear boundary or testable business rule.
 
-## 4. Planned Request Flow
+## 4. Request Flow
 
 ### Public request
 
@@ -148,7 +148,7 @@ Owns:
 - `authorize.ts`: checks required roles.
 - Module services: enforce record ownership and domain-specific access rules.
 
-The middleware files are present in the repository as placeholders. Their authentication logic is not yet implemented.
+Both middleware are implemented: `authenticate.ts` validates the HS256 JWT cookie and loads the active user from MongoDB; `authorize.ts` checks the current database role.
 
 ## 6. Data and Trust Boundaries
 
@@ -169,7 +169,7 @@ The middleware files are present in the repository as placeholders. Their authen
 - Restrict CORS to the configured client origin.
 - Use HttpOnly cookies for browser JWT transport as defined in `AUTHENTICATION.md`.
 - Use HTTPS and production cookie settings in deployment.
-- Add rate limiting and CSRF protection where required before production.
+- Origin/Referer checks provide a basic CSRF boundary for browser state-changing requests. Add and test rate limiting for authentication and AI endpoints before public production use.
 - Keep secrets in environment variables, never in source control.
 
 ## 8. Architecture Constraints

@@ -1,32 +1,31 @@
-
-import dns from "node:dns";
 import { MongoClient, type Db } from "mongodb";
 import { env } from "./env.js";
 
-dns.setServers(["1.1.1.1", "8.8.8.8"]);
+const client = new MongoClient(env.MONGODB_URI, {
+  connectTimeoutMS: 10_000,
+  serverSelectionTimeoutMS: 10_000,
+});
 
-const client = new MongoClient(env.MONGODB_URI);
-
-let database: Db;
+let database: Db | undefined;
 
 export const connectDatabase = async (): Promise<void> => {
-    await client.connect();
+  await client.connect();
 
-    database = client.db(env.DB_NAME);
+  database = client.db(env.DB_NAME);
+  await database.command({ ping: 1 });
 
-    await database.command({ ping: 1 });
-
-    console.log(`MongoDB connected: ${env.DB_NAME}`);
+  console.log(`MongoDB connected: ${env.DB_NAME}`);
 };
 
 export const getDatabase = (): Db => {
-    if (!database) {
-        throw new Error("Database is not connected");
-    }
+  if (!database) {
+    throw new Error("Database is not connected");
+  }
 
-    return database;
+  return database;
 };
 
 export const closeDatabase = async (): Promise<void> => {
-    await client.close();
+  await client.close();
+  database = undefined;
 };

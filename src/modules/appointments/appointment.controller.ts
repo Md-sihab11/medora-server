@@ -1,16 +1,12 @@
-
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
-
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
-
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
 import { getSlotsCollection } from "../availability/availability.repository.js";
 import { findDoctorById } from "../doctors/doctor.repository.js";
-
 import {
   findAppointmentById,
   insertAppointment,
@@ -19,10 +15,6 @@ import {
   updateAppointmentStatus,
 } from "./appointment.repository.js";
 
-// ============================================
-// BOOK APPOINTMENT
-// ============================================
-
 export const bookAppointment = asyncHandler(
   async (req: Request, res: Response) => {
     if (!req.currentUser) {
@@ -30,7 +22,6 @@ export const bookAppointment = asyncHandler(
     }
 
     const slotId = new ObjectId(req.body.slotId as string);
-
     const slot = await getSlotsCollection().findOneAndUpdate(
       {
         _id: slotId,
@@ -58,7 +49,6 @@ export const bookAppointment = asyncHandler(
       }
 
       const now = new Date();
-
       const appointment = await insertAppointment({
         patientId: new ObjectId(req.currentUser.id),
         doctorId: slot.doctorId,
@@ -102,10 +92,6 @@ export const bookAppointment = asyncHandler(
   }
 );
 
-// ============================================
-// GET MY APPOINTMENTS
-// ============================================
-
 export const getMyAppointments = asyncHandler(
   async (req: Request, res: Response) => {
     if (!req.currentUser) {
@@ -113,17 +99,16 @@ export const getMyAppointments = asyncHandler(
     }
 
     const patientId = new ObjectId(req.currentUser.id);
-
     const records =
       req.currentUser.role === "DOCTOR"
         ? await listDoctorAppointments(
-          (await ensureApprovedDoctor(req.currentUser.id))._id
-        )
+            (await ensureApprovedDoctor(req.currentUser.id))._id
+          )
         : await listPatientAppointments(patientId);
 
     sendResponse(res, 200, {
       success: true,
-      message: "Appointments retrieved",
+      message: "Appointments retrieved successfully",
       data: records.map((appointment) => ({
         id: appointment._id.toString(),
         doctorId: appointment.doctorId.toString(),
@@ -133,16 +118,14 @@ export const getMyAppointments = asyncHandler(
         startAt: appointment.startAt,
         endAt: appointment.endAt,
         reason: appointment.reason,
+        consultationFee: appointment.consultationFee,
         status: appointment.status,
         paymentStatus: appointment.paymentStatus,
+        createdAt: appointment.createdAt,
       })),
     });
   }
 );
-
-// ============================================
-// CHANGE APPOINTMENT STATUS
-// ============================================
 
 export const changeAppointmentStatus = asyncHandler(
   async (req: Request, res: Response) => {
@@ -172,17 +155,12 @@ export const changeAppointmentStatus = asyncHandler(
       const doctor = await ensureApprovedDoctor(req.currentUser.id);
 
       if (!appointment.doctorId.equals(doctor._id)) {
-        throw new AppError(
-          403,
-          "You cannot update this appointment"
-        );
+        throw new AppError(403, "You cannot update this appointment");
       }
     } else if (req.currentUser.role === "PATIENT") {
       if (
         status !== "CANCELLED" ||
-        !appointment.patientId.equals(
-          new ObjectId(req.currentUser.id)
-        )
+        !appointment.patientId.equals(new ObjectId(req.currentUser.id))
       ) {
         throw new AppError(
           403,
@@ -190,39 +168,47 @@ export const changeAppointmentStatus = asyncHandler(
         );
       }
     } else {
-      throw new AppError(
-        403,
-        "You cannot update this appointment"
-      );
+      throw new AppError(403, "You cannot update this appointment");
     }
 
     if (appointment.status !== "BOOKED") {
-      throw new AppError(
-        409,
-        "Only booked appointments can be updated"
-      );
+      throw new AppError(409, "Only booked appointments can be updated");
     }
 
-    // Patient cancellation rules
-    if (req.currentUser.role === "PATIENT") {
-      if (appointment.startAt <= new Date()) {
+    if (status === "CANCELLED") {
+      if (appointment.paymentStatus === "PENDING") {
+        throw new AppError(
+          409,
+          "Please wait until the payment attempt is completed or expires"
+        );
+      }
+
+      if (appointment.paymentStatus === "PAID") {
+        throw new AppError(
+          409,
+          "Paid appointments cannot be cancelled until a refund process is available"
+        );
+      }
+
+      if (
+        req.currentUser.role === "PATIENT" &&
+        appointment.startAt <= new Date()
+      ) {
         throw new AppError(
           409,
           "This appointment can no longer be cancelled"
         );
       }
+    }
 
-      if (
-        appointment.paymentStatus === "PENDING" ||
-        appointment.paymentStatus === "PAID"
-      ) {
-        throw new AppError(
-          409,
-          appointment.paymentStatus === "PAID"
-            ? "Paid appointments cannot be cancelled without a refund process"
-            : "Please wait until the payment attempt is completed or expires"
-        );
-      }
+    if (
+      status === "COMPLETED" &&
+      appointment.paymentStatus === "PENDING"
+    ) {
+      throw new AppError(
+        409,
+        "The appointment cannot be completed while payment is pending"
+      );
     }
 
     if (
@@ -244,16 +230,13 @@ export const changeAppointmentStatus = asyncHandler(
     if (!updated) {
       throw new AppError(
         409,
-        "Appointment status changed by another request"
+        "Appointment or payment state changed. Refresh and try again"
       );
     }
 
     if (status === "CANCELLED") {
       await getSlotsCollection().updateOne(
-        {
-          _id: appointment.slotId,
-          status: "BOOKED",
-        },
+        { _id: appointment.slotId, status: "BOOKED" },
         {
           $set: {
             status: "AVAILABLE",
@@ -269,6 +252,7 @@ export const changeAppointmentStatus = asyncHandler(
       data: {
         id: updated._id.toString(),
         status: updated.status,
+        paymentStatus: updated.paymentStatus,
       },
     });
   }

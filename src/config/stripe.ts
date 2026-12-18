@@ -1,8 +1,17 @@
 import Stripe from "stripe";
+import { AppError } from "../application/errors/app-error.js";
 import { env } from "./env.js";
 
-if (!env.STRIPE_SECRET_KEY) {
-  throw new Error("STRIPE_SECRET_KEY is missing");
-}
+let stripeClient: Stripe | null = null;
 
-export const stripe = new Stripe(env.STRIPE_SECRET_KEY);
+export const getStripeClient = (): Stripe => {
+  if (!env.STRIPE_SECRET_KEY) {
+    throw new AppError(503, "Stripe payments are not configured");
+  }
+
+  if (!stripeClient) {
+    stripeClient = new Stripe(env.STRIPE_SECRET_KEY);
+  }
+
+  return stripeClient;
+};

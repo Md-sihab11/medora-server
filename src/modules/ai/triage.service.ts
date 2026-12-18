@@ -1,6 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../../config/env.js";
 
+const EMERGENCY_PATTERN =
+  /chest pain|shortness of breath|difficulty breathing|trouble breathing|cannot breathe|unconscious|fainting|heavy bleeding|stroke|severe allergic reaction|anaphylaxis|বুকে ব্যথা|শ্বাসকষ্ট|শ্বাস নিতে কষ্ট|অজ্ঞান|অতিরিক্ত রক্তপাত|স্ট্রোক|খিঁচুনি/i;
+
 const safeFallback = (symptoms: string): { suggestedDepartments: string[]; urgency: string; guidance: string } => {
   const text = symptoms.toLowerCase();
   const suggestedDepartments: string[] = [];
@@ -12,13 +15,13 @@ const safeFallback = (symptoms: string): { suggestedDepartments: string[]; urgen
   if (suggestedDepartments.length === 0) suggestedDepartments.push("General Medicine");
   return {
     suggestedDepartments,
-    urgency: /severe chest pain|difficulty breathing|unconscious|heavy bleeding|stroke|শ্বাস নিতে কষ্ট|অজ্ঞান/.test(text) ? "EMERGENCY" : "ROUTINE_REVIEW",
+    urgency: EMERGENCY_PATTERN.test(text) ? "EMERGENCY" : "ROUTINE_REVIEW",
     guidance: "This is a preliminary navigation aid, not a diagnosis. Seek emergency care immediately for severe or rapidly worsening symptoms.",
   };
 };
 
 export const triageSymptoms = async (input: { symptoms: string; age?: number; duration?: string }) => {
-  const emergency = /severe chest pain|difficulty breathing|unconscious|heavy bleeding|stroke|শ্বাস নিতে কষ্ট|অজ্ঞান/i.test(input.symptoms);
+  const emergency = EMERGENCY_PATTERN.test(input.symptoms);
   if (emergency) return { ...safeFallback(input.symptoms), urgency: "EMERGENCY", source: "RULE_BASED_FALLBACK" as const };
   if (!env.GOOGLE_API_KEY) return { ...safeFallback(input.symptoms), source: "RULE_BASED_FALLBACK" as const };
   const ai = new GoogleGenAI({ apiKey: env.GOOGLE_API_KEY });

@@ -1,10 +1,6 @@
-
 import type { ObjectId } from "mongodb";
 
-export type PaymentStatus =
-  | "PENDING"
-  | "SUCCEEDED"
-  | "FAILED";
+export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED";
 
 export interface PaymentDocument {
   _id: ObjectId;
@@ -13,6 +9,7 @@ export interface PaymentDocument {
   amount: number;
   currency: "bdt";
   status: PaymentStatus;
+  stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
   stripePaymentIntentId: string | null;
   createdAt: Date;

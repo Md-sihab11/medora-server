@@ -1,397 +1,586 @@
-
+import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
+import type Stripe from "stripe";
 import { ObjectId } from "mongodb";
-
 import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
-
+import { getRouteParam } from "../../lib/helpers.js";
 import { env } from "../../config/env.js";
-import { stripe } from "../../config/stripe.js";
-
+import { getStripeClient } from "../../config/stripe.js";
 import {
-    findAppointmentById,
-    updateAppointmentPaymentStatus,
+  findAppointmentById,
+  updateAppointmentPaymentStatus,
 } from "../appointments/appointment.repository.js";
-
 import {
-    insertPayment,
-    findPaymentByAppointmentId,
-    updatePaymentCheckoutSession,
-    findPaymentBySessionId,
-    preparePaymentForRetry,
-    updatePaymentStatus,
+  attachWebhookCheckoutSession,
+  findPaymentByAppointmentId,
+  findPaymentByIdAndAttemptId,
+  findPaymentBySessionId,
+  initializePendingPaymentAttempt,
+  insertPayment,
+  markUnstartedPaymentAttemptFailed,
+  preparePaymentForRetry,
+  updatePaymentCheckoutSession,
+  updatePaymentStatus,
 } from "./payment.repository.js";
+import type { PaymentDocument } from "./payment.types.js";
 
+const isDuplicateKeyError = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === 11000;
 
-// ============================================
-// CREATE STRIPE CHECKOUT SESSION
-// ============================================
-
+const toPaymentIntentId = (
+  paymentIntent: string | Stripe.PaymentIntent | null
+): string | null =>
+  typeof paymentIntent === "string"
+    ? paymentIntent
+    : paymentIntent?.id ?? null;
 
 export const createCheckoutSession = asyncHandler(
-    async (req: Request, res: Response) => {
-        if (!req.currentUser) {
-            throw new AppError(401, "Authentication required");
-        }
+  async (req: Request, res: Response) => {
+    if (!req.currentUser) {
+      throw new AppError(401, "Authentication required");
+    }
 
-        const appointmentId = new ObjectId(
-            req.body.appointmentId as string
+    // Fail before writing a payment record if payment configuration is missing.
+    const stripe = getStripeClient();
+    const appointmentId = new ObjectId(req.body.appointmentId as string);
+    const appointment = await findAppointmentById(appointmentId);
+
+    if (!appointment) {
+      throw new AppError(404, "Appointment not found");
+    }
+
+    const patientId = new ObjectId(req.currentUser.id);
+
+    if (!appointment.patientId.equals(patientId)) {
+      throw new AppError(403, "You cannot pay for this appointment");
+    }
+
+    if (appointment.status !== "BOOKED") {
+      throw new AppError(409, "Appointment is not available for payment");
+    }
+
+    if (appointment.paymentStatus === "PAID") {
+      throw new AppError(409, "Appointment is already paid");
+    }
+
+    if (
+      !Number.isFinite(appointment.consultationFee) ||
+      appointment.consultationFee <= 0
+    ) {
+      throw new AppError(400, "Invalid appointment fee");
+    }
+
+    const amountInMinorUnits = Math.round(
+      appointment.consultationFee * 100
+    );
+
+    if (!Number.isSafeInteger(amountInMinorUnits) || amountInMinorUnits <= 0) {
+      throw new AppError(400, "Appointment fee is outside the supported payment range");
+    }
+
+    let payment: PaymentDocument;
+    const existingPayment = await findPaymentByAppointmentId(appointmentId);
+
+    if (existingPayment) {
+      if (existingPayment.status === "SUCCEEDED") {
+        throw new AppError(409, "Appointment is already paid");
+      }
+
+      if (
+        existingPayment.status === "PENDING" &&
+        existingPayment.stripeCheckoutSessionId === null
+      ) {
+        // Reuse the same attempt and idempotency key after an ambiguous
+        // Stripe network failure. Concurrent requests will receive one session.
+        if (existingPayment.stripeAttemptId) {
+          payment = existingPayment;
+        } else {
+          // Backward compatibility for payment records created before attempt IDs.
+          const attemptId = randomUUID();
+          const initialized = await initializePendingPaymentAttempt(
+            existingPayment._id,
+            existingPayment.updatedAt,
+            attemptId
+          );
+
+          if (!initialized) {
+            throw new AppError(
+              409,
+              "Payment state changed. Refresh and try again"
+            );
+          }
+
+          payment = {
+            ...existingPayment,
+            stripeAttemptId: attemptId,
+            updatedAt: new Date(),
+          };
+        }
+      } else if (existingPayment.status === "FAILED") {
+        const attemptId = randomUUID();
+        const prepared = await preparePaymentForRetry(
+          existingPayment._id,
+          existingPayment.updatedAt,
+          attemptId
         );
 
-        const appointment = await findAppointmentById(appointmentId);
-
-        if (!appointment) {
-            throw new AppError(404, "Appointment not found");
+        if (!prepared) {
+          throw new AppError(
+            409,
+            "Payment state changed. Refresh and try again"
+          );
         }
 
-        const patientId = new ObjectId(req.currentUser.id);
+        payment = {
+          ...existingPayment,
+          status: "PENDING",
+          stripeAttemptId: attemptId,
+          stripeCheckoutSessionId: null,
+          stripePaymentIntentId: null,
+          paidAt: null,
+          updatedAt: new Date(),
+        };
+      } else {
+        throw new AppError(
+          409,
+          "A payment attempt is already in progress"
+        );
+      }
+    } else {
+      const now = new Date();
+      const attemptId = randomUUID();
 
-        if (!appointment.patientId.equals(patientId)) {
-            throw new AppError(403, "You cannot pay for this appointment");
+      try {
+        payment = await insertPayment({
+          appointmentId,
+          patientId,
+          amount: amountInMinorUnits / 100,
+          currency: "bdt",
+          status: "PENDING",
+          stripeAttemptId: attemptId,
+          stripeCheckoutSessionId: null,
+          stripePaymentIntentId: null,
+          createdAt: now,
+          updatedAt: now,
+          paidAt: null,
+        });
+      } catch (error) {
+        if (isDuplicateKeyError(error)) {
+          throw new AppError(
+            409,
+            "A payment attempt already exists. Refresh and try again"
+          );
         }
-
-        if (appointment.status !== "BOOKED") {
-            throw new AppError(409, "Appointment is not available for payment");
-        }
-
-        if (appointment.paymentStatus === "PAID") {
-            throw new AppError(409, "Appointment is already paid");
-        }
-
-        if (
-            !Number.isFinite(appointment.consultationFee) ||
-            appointment.consultationFee <= 0
-        ) {
-            throw new AppError(400, "Invalid appointment fee");
-        }
-
-        let payment = await findPaymentByAppointmentId(appointmentId);
-
-        if (payment) {
-            if (payment.status === "SUCCEEDED") {
-                throw new AppError(409, "Appointment is already paid");
-            }
-
-            // Retry only failed payments or incomplete checkout attempts.
-            if (
-                payment.status !== "FAILED" &&
-                !(
-                    payment.status === "PENDING" &&
-                    payment.stripeCheckoutSessionId === null
-                )
-            ) {
-                throw new AppError(
-                    409,
-                    "A payment attempt is already in progress"
-                );
-            }
-
-            const prepared = await preparePaymentForRetry(payment._id);
-
-            if (!prepared) {
-                throw new AppError(
-                    409,
-                    "Payment could not be prepared for retry"
-                );
-            }
-        } else {
-            const now = new Date();
-
-            payment = await insertPayment({
-                appointmentId,
-                patientId,
-                amount: appointment.consultationFee,
-                currency: "bdt",
-                status: "PENDING",
-                stripeCheckoutSessionId: null,
-                stripePaymentIntentId: null,
-                createdAt: now,
-                updatedAt: now,
-                paidAt: null,
-            });
-        }
-
-        try {
-            const session = await stripe.checkout.sessions.create(
-                {
-                    mode: "payment",
-
-                    line_items: [
-                        {
-                            price_data: {
-                                currency: "bdt",
-                                product_data: {
-                                    name: "Medora Doctor Consultation",
-                                },
-                                unit_amount: Math.round(
-                                    appointment.consultationFee * 100
-                                ),
-                            },
-                            quantity: 1,
-                        },
-                    ],
-
-                    metadata: {
-                        paymentId: payment._id.toString(),
-                        appointmentId: appointmentId.toString(),
-                        patientId: req.currentUser.id,
-                    },
-
-                    success_url: `${env.CLIENT_URL}/appointments/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-                    cancel_url: `${env.CLIENT_URL}/appointments/payment/cancel`,
-                },
-                {
-                    idempotencyKey: `medora-payment-${payment._id.toString()}-${new ObjectId().toString()}`,
-                }
-            );
-
-            if (!session.url) {
-                throw new Error("Stripe checkout URL was not returned");
-            }
-
-            const updated = await updatePaymentCheckoutSession(
-                payment._id,
-                session.id
-            );
-
-            if (!updated) {
-                throw new Error("Unable to save Stripe checkout session");
-            }
-
-            await updateAppointmentPaymentStatus(
-                appointmentId,
-                "PENDING"
-            );
-
-            sendResponse(res, 201, {
-                success: true,
-                message: "Stripe checkout session created",
-                data: {
-                    paymentId: payment._id.toString(),
-                    checkoutUrl: session.url,
-                },
-            });
-        } catch (error) {
-            console.error("Stripe checkout creation failed:", error);
-
-            throw new AppError(
-                500,
-                "Unable to initialize payment"
-            );
-        }
+        throw error;
+      }
     }
+
+    const attemptId = payment.stripeAttemptId;
+
+    if (!attemptId) {
+      throw new AppError(500, "Payment attempt could not be initialized");
+    }
+
+    const appointmentPending = await updateAppointmentPaymentStatus(
+      appointmentId,
+      "PENDING"
+    );
+
+    if (!appointmentPending) {
+      await markUnstartedPaymentAttemptFailed(
+        payment._id,
+        attemptId
+      );
+
+      throw new AppError(
+        409,
+        "Appointment state changed. Payment cannot be started"
+      );
+    }
+
+    let session: Stripe.Checkout.Session;
+
+    try {
+      session = await stripe.checkout.sessions.create(
+        {
+          mode: "payment",
+          line_items: [
+            {
+              price_data: {
+                currency: "bdt",
+                product_data: {
+                  name: "Medora Doctor Consultation",
+                },
+                unit_amount: amountInMinorUnits,
+              },
+              quantity: 1,
+            },
+          ],
+          client_reference_id: appointmentId.toString(),
+          metadata: {
+            paymentId: payment._id.toString(),
+            appointmentId: appointmentId.toString(),
+            patientId: req.currentUser.id,
+            attemptId: attemptId,
+          },
+          success_url: `${env.CLIENT_URL}/appointments/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${env.CLIENT_URL}/appointments/payment/cancel`,
+        },
+        {
+          idempotencyKey: `medora-payment-${payment._id.toString()}-${attemptId}`,
+        }
+      );
+    } catch (error) {
+      console.error("Stripe checkout creation failed:", error);
+
+      const statusCode =
+        typeof error === "object" &&
+        error !== null &&
+        "statusCode" in error &&
+        typeof error.statusCode === "number"
+          ? error.statusCode
+          : undefined;
+
+      // Definitive Stripe 4xx responses mean no usable session was created.
+      // A timeout/5xx is ambiguous, so keep the same attempt and idempotency key.
+      if (
+        statusCode !== undefined &&
+        statusCode >= 400 &&
+        statusCode < 500 &&
+        statusCode !== 429
+      ) {
+        await markUnstartedPaymentAttemptFailed(payment._id, attemptId);
+        await updateAppointmentPaymentStatus(appointmentId, "FAILED");
+      }
+
+      throw new AppError(
+        502,
+        "Payment provider is temporarily unavailable. Please retry"
+      );
+    }
+
+    if (!session.url) {
+      throw new AppError(
+        502,
+        "Stripe did not return a checkout URL"
+      );
+    }
+
+    const saved = await updatePaymentCheckoutSession(
+      payment._id,
+      attemptId,
+      session.id
+    );
+
+    if (!saved) {
+      const webhookSavedPayment = await findPaymentBySessionId(session.id);
+
+      if (
+        !webhookSavedPayment ||
+        !webhookSavedPayment._id.equals(payment._id)
+      ) {
+        throw new AppError(
+          503,
+          "Checkout was created but could not be saved. Retry using the same payment attempt"
+        );
+      }
+    }
+
+    sendResponse(res, 201, {
+      success: true,
+      message: "Stripe checkout session created",
+      data: {
+        paymentId: payment._id.toString(),
+        checkoutUrl: session.url,
+      },
+    });
+  }
 );
-
-
-// ============================================
-// GET APPOINTMENT PAYMENT STATUS
-// ============================================
 
 export const getAppointmentPaymentStatus = asyncHandler(
-    async (req: Request, res: Response) => {
-        if (!req.currentUser) {
-            throw new AppError(401, "Authentication required");
-        }
-
-        const { appointmentId } = req.params;
-
-        if (!/^[a-f\d]{24}$/i.test(appointmentId)) {
-            throw new AppError(400, "Invalid appointment ID");
-        }
-
-        const appointmentObjectId = new ObjectId(appointmentId);
-
-        const appointment = await findAppointmentById(
-            appointmentObjectId
-        );
-
-        if (!appointment) {
-            throw new AppError(404, "Appointment not found");
-        }
-
-        if (
-            !appointment.patientId.equals(
-                new ObjectId(req.currentUser.id)
-            )
-        ) {
-            throw new AppError(
-                403,
-                "You cannot view this payment"
-            );
-        }
-
-        const payment = await findPaymentByAppointmentId(
-            appointmentObjectId
-        );
-
-        let paymentStatus: string;
-
-        if (payment) {
-            paymentStatus =
-                payment.status === "SUCCEEDED"
-                    ? "PAID"
-                    : payment.status;
-        } else {
-            paymentStatus =
-                appointment.paymentStatus === "NOT_INTEGRATED"
-                    ? "NOT_STARTED"
-                    : appointment.paymentStatus;
-        }
-
-        sendResponse(res, 200, {
-            success: true,
-            message: "Payment status retrieved successfully",
-            data: {
-                appointmentId: appointment._id.toString(),
-                paymentStatus,
-                payment: payment
-                    ? {
-                        paymentId: payment._id.toString(),
-                        amount: payment.amount,
-                        currency: payment.currency,
-                        paidAt: payment.paidAt,
-                        createdAt: payment.createdAt,
-                    }
-                    : null,
-            },
-        });
+  async (req: Request, res: Response) => {
+    if (!req.currentUser) {
+      throw new AppError(401, "Authentication required");
     }
-);
-// ============================================
-// HANDLE STRIPE WEBHOOK
-// ============================================
 
+    const appointmentId = getRouteParam(req.params.appointmentId);
+
+    if (!appointmentId || !ObjectId.isValid(appointmentId)) {
+      throw new AppError(400, "Invalid appointment ID");
+    }
+
+    const appointmentObjectId = new ObjectId(appointmentId);
+    const appointment = await findAppointmentById(appointmentObjectId);
+
+    if (!appointment) {
+      throw new AppError(404, "Appointment not found");
+    }
+
+    if (!appointment.patientId.equals(new ObjectId(req.currentUser.id))) {
+      throw new AppError(403, "You cannot view this payment");
+    }
+
+    const payment = await findPaymentByAppointmentId(appointmentObjectId);
+    const paymentStatus = payment
+      ? payment.status === "SUCCEEDED"
+        ? "PAID"
+        : payment.status
+      : appointment.paymentStatus === "NOT_INTEGRATED"
+        ? "NOT_STARTED"
+        : appointment.paymentStatus;
+
+    sendResponse(res, 200, {
+      success: true,
+      message: "Payment status retrieved successfully",
+      data: {
+        appointmentId: appointment._id.toString(),
+        paymentStatus,
+        payment: payment
+          ? {
+              paymentId: payment._id.toString(),
+              amount: payment.amount,
+              currency: payment.currency,
+              paidAt: payment.paidAt,
+              createdAt: payment.createdAt,
+            }
+          : null,
+      },
+    });
+  }
+);
 
 export const handleStripeWebhook = async (
-    req: Request,
-    res: Response
+  req: Request,
+  res: Response
 ): Promise<void> => {
-    const signature = req.headers["stripe-signature"];
+  const signature = req.headers["stripe-signature"];
 
-    if (typeof signature !== "string") {
-        res.status(400).json({
-            success: false,
-            message: "Missing Stripe signature",
-        });
-        return;
+  if (typeof signature !== "string") {
+    res.status(400).json({
+      success: false,
+      message: "Missing Stripe signature",
+    });
+    return;
+  }
+
+  if (!env.STRIPE_WEBHOOK_SECRET || !Buffer.isBuffer(req.body)) {
+    res.status(503).json({
+      success: false,
+      message: "Stripe webhook is not configured correctly",
+    });
+    return;
+  }
+
+  let event: Stripe.Event;
+
+  try {
+    event = getStripeClient().webhooks.constructEvent(
+      req.body,
+      signature,
+      env.STRIPE_WEBHOOK_SECRET
+    );
+  } catch {
+    res.status(400).json({
+      success: false,
+      message: "Invalid Stripe webhook signature",
+    });
+    return;
+  }
+
+  try {
+    const supportedEvents = new Set([
+      "checkout.session.completed",
+      "checkout.session.async_payment_succeeded",
+      "checkout.session.async_payment_failed",
+      "checkout.session.expired",
+    ]);
+
+    if (!supportedEvents.has(event.type)) {
+      res.status(200).json({ received: true, message: "Event ignored" });
+      return;
     }
 
-    if (!env.STRIPE_WEBHOOK_SECRET) {
-        res.status(500).json({
-            success: false,
-            message: "Stripe webhook secret is not configured",
-        });
-        return;
+    const session = event.data.object as Stripe.Checkout.Session;
+    const metadata = session.metadata ?? {};
+    const paymentId = metadata.paymentId;
+    const appointmentId = metadata.appointmentId;
+    const patientId = metadata.patientId;
+    const attemptId =
+      typeof metadata.attemptId === "string" && metadata.attemptId.length > 0
+        ? metadata.attemptId
+        : undefined;
+
+    if (
+      !paymentId ||
+      !ObjectId.isValid(paymentId) ||
+      !appointmentId ||
+      !ObjectId.isValid(appointmentId) ||
+      !patientId ||
+      !ObjectId.isValid(patientId)
+    ) {
+      console.error("Stripe webhook has incomplete Medora metadata", {
+        eventId: event.id,
+        sessionId: session.id,
+      });
+      res.status(200).json({
+        received: true,
+        message: "Event ignored because payment metadata is invalid",
+      });
+      return;
     }
 
-    let event;
+    let payment = await findPaymentBySessionId(session.id);
 
-    try {
-        event = stripe.webhooks.constructEvent(
-            req.body,
-            signature,
-            env.STRIPE_WEBHOOK_SECRET
-        );
-    } catch {
-        res.status(400).json({
-            success: false,
-            message: "Invalid Stripe webhook signature",
-        });
-        return;
-    }
-
-    try {
-        let status: "SUCCEEDED" | "FAILED" | null = null;
-        let sessionId: string | null = null;
-        let paymentIntentId: string | null = null;
-
-        if (
-            event.type === "checkout.session.completed" ||
-            event.type === "checkout.session.async_payment_succeeded"
-        ) {
-            const session = event.data.object;
-
-            if (session.payment_status === "paid") {
-                status = "SUCCEEDED";
-            }
-
-            sessionId = session.id;
-
-            paymentIntentId =
-                typeof session.payment_intent === "string"
-                    ? session.payment_intent
-                    : session.payment_intent?.id ?? null;
-        }
-
-        if (
-            event.type === "checkout.session.async_payment_failed" ||
-            event.type === "checkout.session.expired"
-        ) {
-            const session = event.data.object;
-
-            status = "FAILED";
-            sessionId = session.id;
-        }
-
-        if (!status || !sessionId) {
-            res.status(200).json({
-                received: true,
-                message: "Event ignored",
-            });
-            return;
-        }
-
-        const payment = await findPaymentBySessionId(sessionId);
-
-        if (!payment) {
-            res.status(200).json({
-                received: true,
-                message: "Old or unknown payment session ignored",
-            });
-            return;
-        }
-
-        await updatePaymentStatus(
-            sessionId,
-            status,
-            paymentIntentId
-        );
-
-        const latestPayment =
-            await findPaymentBySessionId(sessionId);
-
-        if (!latestPayment) {
-            res.status(200).json({
-                received: true,
-                message: "Payment session is no longer active",
-            });
-            return;
-        }
-
-        if (latestPayment.status === "SUCCEEDED") {
-            await updateAppointmentPaymentStatus(
-                latestPayment.appointmentId,
-                "PAID"
-            );
-        } else if (latestPayment.status === "FAILED") {
-            await updateAppointmentPaymentStatus(
-                latestPayment.appointmentId,
-                "FAILED"
-            );
-        }
-
+    if (!payment) {
+      if (!attemptId) {
         res.status(200).json({
-            received: true,
-            message: "Payment webhook processed",
+          received: true,
+          message: "Legacy or unknown payment session ignored",
         });
-    } catch (error) {
-        console.error("Stripe webhook processing failed:", error);
+        return;
+      }
 
-        res.status(500).json({
-            success: false,
-            message: "Webhook processing failed",
+      payment = await findPaymentByIdAndAttemptId(
+        new ObjectId(paymentId),
+        attemptId
+      );
+
+      if (
+        !payment ||
+        payment.appointmentId.toString() !== appointmentId ||
+        payment.patientId.toString() !== patientId
+      ) {
+        res.status(200).json({
+          received: true,
+          message: "Old or unknown payment attempt ignored",
         });
+        return;
+      }
+
+      const attached = await attachWebhookCheckoutSession(
+        payment._id,
+        attemptId,
+        session.id
+      );
+
+      if (!attached) {
+        res.status(200).json({
+          received: true,
+          message: "Stale payment attempt ignored",
+        });
+        return;
+      }
+
+      payment = await findPaymentBySessionId(session.id);
     }
-};
 
+    if (
+      !payment ||
+      payment._id.toString() !== paymentId ||
+      payment.appointmentId.toString() !== appointmentId ||
+      payment.patientId.toString() !== patientId ||
+      (payment.stripeAttemptId
+        ? payment.stripeAttemptId !== attemptId
+        : Boolean(attemptId))
+    ) {
+      res.status(200).json({
+        received: true,
+        message: "Payment metadata did not match the stored attempt",
+      });
+      return;
+    }
+
+    let nextStatus: "SUCCEEDED" | "FAILED" | null = null;
+
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
+      if (session.payment_status === "paid") {
+        const expectedAmount = Math.round(payment.amount * 100);
+        const receivedCurrency = session.currency?.toLowerCase();
+
+        if (
+          receivedCurrency !== payment.currency ||
+          session.amount_total !== expectedAmount
+        ) {
+          console.error("Stripe payment amount or currency mismatch", {
+            eventId: event.id,
+            paymentId,
+            expectedAmount,
+            receivedAmount: session.amount_total,
+            expectedCurrency: payment.currency,
+            receivedCurrency,
+          });
+
+          res.status(200).json({
+            received: true,
+            message: "Payment rejected because amount or currency did not match",
+          });
+          return;
+        }
+
+        nextStatus = "SUCCEEDED";
+      }
+    } else if (
+      event.type === "checkout.session.async_payment_failed" ||
+      event.type === "checkout.session.expired"
+    ) {
+      nextStatus = "FAILED";
+    }
+
+    if (!nextStatus) {
+      res.status(200).json({
+        received: true,
+        message: "Payment is not yet complete",
+      });
+      return;
+    }
+
+    await updatePaymentStatus(
+      session.id,
+      nextStatus,
+      toPaymentIntentId(session.payment_intent)
+    );
+
+    const latestPayment = await findPaymentBySessionId(session.id);
+
+    if (latestPayment?.status === "SUCCEEDED") {
+      const updated = await updateAppointmentPaymentStatus(
+        latestPayment.appointmentId,
+        "PAID"
+      );
+
+      if (!updated) {
+        console.error(
+          "Successful Stripe payment could not update its appointment",
+          {
+            paymentId: latestPayment._id.toString(),
+            appointmentId: latestPayment.appointmentId.toString(),
+          }
+        );
+      }
+    } else if (latestPayment?.status === "FAILED") {
+      await updateAppointmentPaymentStatus(
+        latestPayment.appointmentId,
+        "FAILED"
+      );
+    }
+
+    res.status(200).json({
+      received: true,
+      message: "Payment webhook processed",
+    });
+  } catch (error) {
+    console.error("Stripe webhook processing failed:", error);
+    res.status(500).json({
+      success: false,
+      message: "Webhook processing failed",
+    });
+  }
+};

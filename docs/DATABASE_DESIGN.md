@@ -4,8 +4,8 @@
 **Database:** MongoDB Atlas  
 **Driver:** MongoDB Native Driver  
 **Phase 05 focus:** User identity, roles and authentication data  
-**Status:** Design draft – implementation has not started  
-**Last updated:** 2026-12-17
+**Status:** Design reference aligned with implemented collections  
+**Last updated:** 2026-12-18
 
 ## 1. Database Principles
 
@@ -17,7 +17,7 @@
 - Never store plaintext passwords, JWTs or payment secrets in collections.
 - Do not embed a patient's full medical history inside the user document.
 
-The database connection is managed through `src/config/database.ts`. Feature modules will access the connected database through the existing database helper.
+The database connection is managed through `src/config/database.ts`. Feature repositories access the connected database through the shared database helper.
 
 ## 2. Initial Authentication Collection: `users`
 
@@ -70,7 +70,7 @@ These are different concepts:
 
 Do not use one generic `isVerified` boolean for all of these states.
 
-## 4. Doctor Profile Collection (planned)
+## 4. Doctor Profile Collection (implemented)
 
 Doctor-specific professional information belongs in a separate `doctors` collection, not in the general user document.
 
@@ -88,13 +88,13 @@ Proposed core fields:
 
 This is a preliminary outline only. Full doctor profile, clinic, education, fee and schedule fields will be designed in the Doctor/Clinic phase. License documents and private verification notes must not be exposed in public doctor search responses.
 
-## 5. Future Collection Boundaries
+## 5. Current and Deferred Collection Boundaries
 
-The following collections are planned for later phases. Their full schemas are not defined by Phase 05.
+The following collections are used by the current backend. Module-specific TypeScript documents define their stored fields.
 
 | Collection | Responsibility | Data access principle |
 |---|---|---|
-| `patients` | Patient-specific profile details | Patient and explicitly authorized care workflows. |
+| `patients` | Not currently a separate collection; patient identity is held in `users` | Patient-owned access rules. |
 | `doctors` | Professional profile and verification | Public profile fields are separated from private credentials. |
 | `departments` | Medical specialties/departments | Read access may be public; writes are restricted. |
 | `clinics` | Clinic/location details | Managed by authorized users. |
@@ -115,7 +115,7 @@ Create and verify indexes as part of database initialization or a controlled ind
 | `users` | `{ email: 1 }` unique | Prevent duplicate accounts, including case-normalized duplicates. |
 | `doctors` | `{ userId: 1 }` unique | One doctor profile per user account. |
 
-Additional indexes for appointments, slots, payments and analytics will be specified in their respective phases. Do not create speculative indexes without a query or uniqueness requirement.
+Implemented repositories also create indexes for slots, active appointments, payment attempts/sessions, prescriptions and reviews. Review each module repository for the exact index names and query patterns.
 
 ## 7. Data Integrity Rules
 
@@ -140,16 +140,16 @@ MongoDB references are used for relationships that are independently queried or 
 
 These are planned references; final relationships will be confirmed in each module's database design. The application must validate referenced document ownership and existence because MongoDB does not enforce foreign keys automatically.
 
-## 9. Phase 05 Acceptance Checklist
+## 9. Authentication Data Checklist
 
-- [ ] Define TypeScript User and role types.
-- [ ] Create the `users` collection access/model layer.
-- [ ] Add the unique normalized-email index.
-- [ ] Implement password hash storage.
-- [ ] Implement safe public-user projection.
-- [ ] Ensure public registration cannot set trusted fields.
-- [ ] Verify account status during authentication.
-- [ ] Verify current role from the database for protected requests.
-- [ ] Add the unique `doctors.userId` index when the Doctor module is implemented.
+- [x] Define TypeScript User and role types.
+- [x] Create the `users` collection repository.
+- [x] Add the unique normalized-email index.
+- [x] Implement password hash storage.
+- [x] Implement safe public-user projection.
+- [x] Ensure public registration cannot set trusted fields.
+- [x] Verify account status during authentication.
+- [x] Verify current role from the database for protected requests.
+- [x] Add the unique `doctors.userId` index.
 
-**Implementation status:** Not started. This is a design specification, not evidence that these collections or indexes already exist.
+**Implementation status:** User, doctor, clinic, department, availability, appointment, payment, prescription and review repositories are implemented. Index creation runs during server startup; live data and concurrency verification remain pending.

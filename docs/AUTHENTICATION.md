@@ -2,12 +2,12 @@
 
 **Project:** Medora  
 **Phase:** 05 – Authentication & Authorization  
-**Status:** Design draft – implementation has not started  
-**Last updated:** 2026-12-17
+**Status:** Email/password and role middleware implemented; integration testing and rate limiting remain pending  
+**Last updated:** 2026-12-18
 
 ## 1. Purpose
 
-This document defines how Medora identifies users, protects accounts, and controls access to API resources. It is the design reference for the Phase 05 implementation.
+This document records the current authentication design and implementation for Medora.
 
 The backend uses the existing Express.js, TypeScript, MongoDB Native Driver, `bcryptjs`, `jsonwebtoken`, and cookie-parser dependencies. This phase documents the initial email/password and JWT flow only.
 
@@ -60,7 +60,7 @@ Google OAuth is **not part of the initial Phase 05 implementation**. It can be e
 
 ### Browser token transport
 
-The current server already includes cookie-parser and CORS credentials support. The planned browser flow is to place the JWT in an **HttpOnly cookie**, not localStorage or sessionStorage.
+The server stores the JWT in an **HttpOnly cookie**, not localStorage or sessionStorage.
 
 Cookie requirements:
 - `httpOnly: true`
@@ -69,7 +69,7 @@ Cookie requirements:
 - A cookie path covering the API routes
 - Cookie lifetime aligned with JWT expiry
 
-The frontend must send credentialed requests. The API must allow only the configured client origin and must not combine credentialed CORS with a wildcard origin. If deployment requires cross-site cookies, use `SameSite=None; Secure` and add appropriate CSRF protections for state-changing requests. Cookie settings must be implemented and tested before production.
+The frontend must send credentialed requests. CORS allows only the configured client origin. State-changing requests pass an Origin/Referer check against that same origin. Verify the final cookie behavior on the actual frontend/API domains before production.
 
 The initial MVP uses one JWT with the configured expiry. Clearing the cookie on logout removes the browser's copy but does not revoke a copied token before expiry. Immediate token revocation/refresh-token rotation is a future security enhancement and must be designed before it is claimed as supported.
 
@@ -102,7 +102,7 @@ Doctor verification is separate from email verification. A verified email does n
 
 ## 5. Authentication Middleware
 
-Planned responsibility of `src/middleware/authenticate.ts`:
+Implemented responsibility of `src/middleware/authenticate.ts`:
 
 1. Read the JWT from the configured HttpOnly cookie (and support another transport only if explicitly designed).
 2. Reject missing, malformed, invalid or expired tokens with `401 Unauthorized`.
@@ -116,7 +116,7 @@ Do not attach the full database document or password hash to the request context
 
 ## 6. Role Authorization Middleware
 
-Planned responsibility of `src/middleware/authorize.ts`:
+Implemented responsibility of `src/middleware/authorize.ts`:
 
 - Run after authentication.
 - Accept one or more allowed roles.
@@ -135,13 +135,13 @@ Planned responsibility of `src/middleware/authorize.ts`:
 - Do not log passwords, JWTs, cookie values, medical records or payment secrets.
 - Use HTTPS in production.
 - Restrict CORS to the configured frontend origin.
-- Add rate limiting to registration and login before production.
+- Registration/login rate limiting is not yet implemented and remains a production hardening task.
 - Protect cookie-authenticated state-changing requests against CSRF when the deployment topology requires it.
 - Check current account status and current role from MongoDB for protected requests.
 - Apply least-privilege access to medical history, prescriptions and consultation notes. Patients can access their own records; doctors can access only records necessary for their authorized care relationship; Admin access must be limited and auditable.
 - Never use AI or authentication claims as a substitute for medical or professional verification.
 
-## 8. Planned API Endpoints
+## 8. Current Authentication API Endpoints
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -162,20 +162,20 @@ Doctor application, doctor verification, password reset, email verification, OAu
 | `409` | Email address already exists. |
 | `500` | Unexpected server error; response must not expose internal details. |
 
-## 10. Phase 05 Acceptance Checklist
+## 10. Implementation Checklist
 
-- [ ] Patient registration creates only a `PATIENT` role.
-- [ ] Duplicate email registration is rejected.
-- [ ] Passwords are stored as bcrypt hashes.
-- [ ] Login rejects invalid credentials without revealing whether an email exists.
-- [ ] Successful login sets the planned HttpOnly JWT cookie.
-- [ ] Logout clears the cookie using matching cookie options.
-- [ ] `GET /api/auth/me` returns only safe user fields.
-- [ ] Missing, invalid and expired tokens return 401.
-- [ ] Role authorization returns 403 for disallowed roles.
-- [ ] Client input cannot assign or promote an Admin role.
-- [ ] Suspended accounts are denied protected access.
-- [ ] Doctor-only access requires approved doctor verification.
-- [ ] Sensitive user fields never appear in API responses or logs.
+- [x] Patient registration creates only a `PATIENT` role.
+- [x] Duplicate email registration is rejected with a unique email index.
+- [x] Passwords are stored as bcrypt hashes.
+- [x] Login rejects invalid credentials without revealing whether an email exists.
+- [x] Successful login sets an HttpOnly JWT cookie.
+- [x] Logout clears the cookie using matching cookie options.
+- [x] `GET /api/auth/me` returns only safe user fields.
+- [x] Missing, invalid and expired tokens return 401.
+- [x] Role authorization returns 403 for disallowed roles.
+- [x] Client input cannot assign or promote an Admin role.
+- [x] Suspended accounts are denied protected access.
+- [x] Doctor-only access requires approved doctor verification.
+- [x] Sensitive user fields are excluded from standard user responses.
 
-**Implementation status:** Not started. This file is the design reference; acceptance items must only be checked after implementation and tests pass.
+**Implementation status:** Core email/password JWT-cookie authentication and role checks are implemented. MongoDB-backed auth tests, rate limiting and deployment verification are still pending.
