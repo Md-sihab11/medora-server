@@ -12,10 +12,12 @@ export interface PaymentDocument {
   status: PaymentStatus;
   gateway?: PaymentGateway;
   gatewayTransactionId?: string;
-  gatewaySessionKey?: string;
+  gatewaySessionKey?: string | null;
+  gatewayCheckoutUrl?: string | null;
   gatewayValidationId?: string;
   bankTransactionId?: string;
   cardType?: string;
+  riskLevel?: number;
   stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
   stripePaymentIntentId: string | null;
