@@ -82,7 +82,7 @@ export const countDoctorSlots = (doctorId: ObjectId): Promise<number> =>
 export const updateSlot = async (
   id: ObjectId,
   doctorId: ObjectId,
-  changes: Pick<SlotDocument, "startAt" | "endAt">
+  changes: Pick<SlotDocument, "startAt" | "endAt" | "consultationFee" | "consultationMode">
 ): Promise<SlotDocument | null> => {
   const result = await slots().updateOne(
     { _id: id, doctorId, status: "AVAILABLE", startAt: { $gt: new Date() } },
