@@ -61,7 +61,7 @@ The backend and planned Next.js frontend are deployed and maintained separately.
 | `payments` | Stripe Checkout, payment attempts and webhook processing |
 | `prescriptions` | Prescription creation and patient retrieval |
 | `reviews` | Patient reviews and doctor rating aggregation |
-| `ai-assistant` | AI triage and doctor matching |
+| `ai` (`src/modules/ai/`) | AI triage and doctor matching |
 | `admin` | User moderation, doctor review and payment management |
 | `analytics` | Operator analytics and payment summaries |
 | `support` | Patient/doctor support tickets and admin responses |

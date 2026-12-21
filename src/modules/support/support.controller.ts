@@ -6,6 +6,7 @@ import { AppError } from "../../application/errors/app-error.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
+import { getDatabase } from "../../config/database.js";
 
 import {
   insertSupportTicket,
@@ -62,6 +63,37 @@ export const createSupportTicket = asyncHandler(
       message: string;
       appointmentId?: string;
     };
+
+    if (body.appointmentId) {
+      const appointmentId = new ObjectId(body.appointmentId);
+      const appointment = await getDatabase()
+        .collection("appointments")
+        .findOne({ _id: appointmentId });
+
+      if (!appointment) {
+        throw new AppError(404, "Related appointment not found");
+      }
+
+      if (req.currentUser.role === "PATIENT") {
+        if (!appointment.patientId?.equals(new ObjectId(req.currentUser.id))) {
+          throw new AppError(
+            403,
+            "You can only attach your own appointment to a support ticket"
+          );
+        }
+      } else if (req.currentUser.role === "DOCTOR") {
+        const doctor = await getDatabase()
+          .collection("doctors")
+          .findOne({ userId: new ObjectId(req.currentUser.id) });
+
+        if (!doctor || !appointment.doctorId?.equals(doctor._id)) {
+          throw new AppError(
+            403,
+            "You can only attach an appointment assigned to you"
+          );
+        }
+      }
+    }
 
     const now = new Date();
 

@@ -240,7 +240,7 @@ Users can list their own tickets. Admins can list tickets, filter them and updat
 
 Operator analytics supports period and custom date-range filtering.
 
-Revenue represents gross successful payments. Refunds, provider fees, taxes and doctor payouts are not deducted.
+Revenue represents gross successful payments, filtered by the successful payment timestamp (`paidAt`). Refunds, provider fees, taxes and doctor payouts are not deducted. Patient and approved-doctor overview totals are all-time counts, not period-filtered counts.
 
 ## 4. Security Rules
 
