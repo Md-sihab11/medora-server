@@ -1,4 +1,9 @@
-import { ObjectId, type Collection, type Filter } from "mongodb";
+import {
+  ObjectId,
+  type ClientSession,
+  type Collection,
+  type Filter,
+} from "mongodb";
 import { getDatabase } from "../../config/database.js";
 import type { AppointmentDocument } from "./appointment.types.js";
 
@@ -41,31 +46,52 @@ export const ensureAppointmentIndexes = async (): Promise<void> => {
 };
 
 export const insertAppointment = async (
-  doc: Omit<AppointmentDocument, "_id">
+  doc: Omit<AppointmentDocument, "_id">,
+  session?: ClientSession
 ): Promise<AppointmentDocument> => {
   const document: AppointmentDocument = { _id: new ObjectId(), ...doc };
-  await collection().insertOne(document);
+  await collection().insertOne(document, session ? { session } : {});
   return document;
 };
 
 export const listPatientAppointments = (
-  patientId: ObjectId
+  patientId: ObjectId,
+  pagination: { skip: number; limit: number }
 ): Promise<AppointmentDocument[]> =>
-  collection().find({ patientId }).sort({ startAt: -1 }).toArray();
+  collection()
+    .find({ patientId })
+    .sort({ startAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit)
+    .toArray();
+
+export const countPatientAppointments = (patientId: ObjectId): Promise<number> =>
+  collection().countDocuments({ patientId });
 
 export const listDoctorAppointments = (
-  doctorId: ObjectId
+  doctorId: ObjectId,
+  pagination: { skip: number; limit: number }
 ): Promise<AppointmentDocument[]> =>
-  collection().find({ doctorId }).sort({ startAt: 1 }).toArray();
+  collection()
+    .find({ doctorId })
+    .sort({ startAt: 1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit)
+    .toArray();
+
+export const countDoctorAppointments = (doctorId: ObjectId): Promise<number> =>
+  collection().countDocuments({ doctorId });
 
 export const findAppointmentById = (
-  id: ObjectId
+  id: ObjectId,
+  session?: ClientSession
 ): Promise<AppointmentDocument | null> =>
-  collection().findOne({ _id: id });
+  collection().findOne({ _id: id }, session ? { session } : {});
 
 export const updateAppointmentStatus = async (
   id: ObjectId,
-  status: AppointmentDocument["status"]
+  status: AppointmentDocument["status"],
+  session?: ClientSession
 ): Promise<AppointmentDocument | null> => {
   const filter: Filter<AppointmentDocument> =
     status === "CANCELLED"
@@ -84,11 +110,12 @@ export const updateAppointmentStatus = async (
 
   const result = await collection().updateOne(
     filter,
-    { $set: { status, updatedAt: new Date() } }
+    { $set: { status, updatedAt: new Date() } },
+    session ? { session } : {}
   );
 
   if (result.matchedCount === 0) return null;
-  return findAppointmentById(id);
+  return findAppointmentById(id, session);
 };
 
 export const updateAppointmentPaymentStatus = async (
