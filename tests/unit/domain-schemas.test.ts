@@ -1,70 +1,559 @@
+
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDepartmentSchema, updateDepartmentSchema } from "../../src/modules/departments/department.schemas.js";
-import { createClinicSchema } from "../../src/modules/clinics/clinic.schemas.js";
-import { applyDoctorSchema, reviewDoctorSchema } from "../../src/modules/doctors/doctor.schemas.js";
-import { createSlotSchema } from "../../src/modules/availability/availability.schemas.js";
-import { bookAppointmentSchema, appointmentStatusSchema } from "../../src/modules/appointments/appointment.schemas.js";
-import { createCheckoutSchema } from "../../src/modules/payments/payment.schemas.js";
-import { createPrescriptionSchema } from "../../src/modules/prescriptions/prescription.schemas.js";
-import { createReviewSchema } from "../../src/modules/reviews/review.schemas.js";
-import { triageSchema } from "../../src/modules/ai/triage.schemas.js";
+
+import {
+  registerSchema,
+  loginSchema,
+} from "../../src/modules/auth/auth.schemas.js";
+
+import {
+  updateMyProfileSchema,
+} from "../../src/modules/users/user.schemas.js";
+
+import {
+  applyDoctorSchema,
+  reviewDoctorSchema,
+  searchDoctorsQuerySchema,
+} from "../../src/modules/doctors/doctor.schemas.js";
+
+import {
+  createDepartmentSchema,
+  updateDepartmentSchema,
+} from "../../src/modules/departments/department.schemas.js";
+
+import {
+  createClinicSchema,
+} from "../../src/modules/clinics/clinic.schemas.js";
+
+import {
+  createSlotSchema,
+  updateSlotSchema,
+} from "../../src/modules/availability/availability.schemas.js";
+
+import {
+  bookAppointmentSchema,
+  appointmentStatusSchema,
+} from "../../src/modules/appointments/appointment.schemas.js";
+
+import {
+  createCheckoutSchema,
+} from "../../src/modules/payments/payment.schemas.js";
+
+import {
+  createPrescriptionSchema,
+} from "../../src/modules/prescriptions/prescription.schemas.js";
+
+import {
+  createReviewSchema,
+} from "../../src/modules/reviews/review.schemas.js";
+
+import {
+  triageSchema,
+  matchDoctorsSchema,
+} from "../../src/modules/ai/triage.schemas.js";
+
+import {
+  createSupportTicketSchema,
+  updateSupportTicketSchema,
+} from "../../src/modules/support/support.schemas.js";
+
+const validObjectId = "507f1f77bcf86cd799439011";
+
+// AUTH
+
+test("register schema accepts valid registration data", () => {
+  assert.equal(
+    registerSchema.safeParse({
+      name: "Shihab Mazumder",
+      email: "shihab@example.com",
+      password: "StrongPass123",
+    }).success,
+    true
+  );
+});
+
+test("register schema rejects weak passwords and unknown fields", () => {
+  assert.equal(
+    registerSchema.safeParse({
+      name: "Shihab",
+      email: "shihab@example.com",
+      password: "123",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    registerSchema.safeParse({
+      name: "Shihab",
+      email: "shihab@example.com",
+      password: "StrongPass123",
+      role: "ADMIN",
+    }).success,
+    false
+  );
+});
+
+test("login schema validates email and password", () => {
+  assert.equal(
+    loginSchema.safeParse({
+      email: "shihab@example.com",
+      password: "password123",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    loginSchema.safeParse({
+      email: "invalid-email",
+      password: "password123",
+    }).success,
+    false
+  );
+});
+
+// USER PROFILE
+
+test("profile update accepts valid editable fields", () => {
+  assert.equal(
+    updateMyProfileSchema.safeParse({
+      name: "Updated Name",
+      phone: "+8801712345678",
+      bio: "Software engineering student",
+      avatarUrl: "https://example.com/avatar.png",
+    }).success,
+    true
+  );
+});
+
+test("profile update requires at least one field", () => {
+  assert.equal(
+    updateMyProfileSchema.safeParse({}).success,
+    false
+  );
+});
+
+test("profile update rejects protected or unknown fields", () => {
+  assert.equal(
+    updateMyProfileSchema.safeParse({
+      role: "ADMIN",
+    }).success,
+    false
+  );
+});
+
+// DEPARTMENT
 
 test("department schema accepts valid slug and rejects unknown trusted fields", () => {
-  assert.equal(createDepartmentSchema.safeParse({ name: "Cardiology", slug: "cardiology", description: "" }).success, true);
-  assert.equal(createDepartmentSchema.safeParse({ name: "Cardiology", slug: "Cardiology", role: "ADMIN" }).success, false);
+  assert.equal(
+    createDepartmentSchema.safeParse({
+      name: "Cardiology",
+      slug: "cardiology",
+      description: "",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    createDepartmentSchema.safeParse({
+      name: "Cardiology",
+      slug: "Cardiology",
+      role: "ADMIN",
+    }).success,
+    false
+  );
 });
 
 test("department update requires at least one allowed field", () => {
-  assert.equal(updateDepartmentSchema.safeParse({}).success, false);
-  assert.equal(updateDepartmentSchema.safeParse({ isActive: false }).success, true);
+  assert.equal(
+    updateDepartmentSchema.safeParse({}).success,
+    false
+  );
+
+  assert.equal(
+    updateDepartmentSchema.safeParse({
+      isActive: false,
+    }).success,
+    true
+  );
 });
+
+// CLINIC
 
 test("clinic schema requires a meaningful address", () => {
-  assert.equal(createClinicSchema.safeParse({ name: "Central Clinic", description: "", address: "12 Main Road", city: "Dhaka", phone: "+8801000000000" }).success, true);
-  assert.equal(createClinicSchema.safeParse({ name: "A", address: "x", city: "D", phone: "1" }).success, false);
+  assert.equal(
+    createClinicSchema.safeParse({
+      name: "Central Clinic",
+      description: "",
+      address: "12 Main Road",
+      city: "Dhaka",
+      phone: "+8801000000000",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    createClinicSchema.safeParse({
+      name: "A",
+      address: "x",
+      city: "D",
+      phone: "1",
+    }).success,
+    false
+  );
 });
+
+// DOCTOR
 
 test("doctor application cannot supply review status or reviewer fields", () => {
-  const valid = { departmentId: "507f1f77bcf86cd799439011", clinicIds: ["507f1f77bcf86cd799439012"], qualifications: ["MBBS"], experienceYears: 4, consultationFee: 800, bio: "Experienced medical professional with clinical practice.", licenseNumber: "BMDC-1234" };
-  assert.equal(applyDoctorSchema.safeParse(valid).success, true);
-  assert.equal(applyDoctorSchema.safeParse({ ...valid, verificationStatus: "APPROVED" }).success, false);
-  assert.equal(reviewDoctorSchema.safeParse({ status: "APPROVED", note: "Verified" }).success, true);
+  const valid = {
+    departmentId: validObjectId,
+    clinicIds: ["507f1f77bcf86cd799439012"],
+    qualifications: ["MBBS"],
+    experienceYears: 4,
+    consultationFee: 800,
+    bio: "Experienced medical professional with clinical practice.",
+    licenseNumber: "BMDC-1234",
+  };
+
+  assert.equal(
+    applyDoctorSchema.safeParse(valid).success,
+    true
+  );
+
+  assert.equal(
+    applyDoctorSchema.safeParse({
+      ...valid,
+      verificationStatus: "APPROVED",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    reviewDoctorSchema.safeParse({
+      status: "APPROVED",
+      note: "Verified",
+    }).success,
+    true
+  );
 });
+
+test("doctor search accepts valid query filters", () => {
+  const result = searchDoctorsQuerySchema.safeParse({
+    q: "heart",
+    city: "Dhaka",
+    minFee: "500",
+    maxFee: "2000",
+    minExperience: "2",
+    maxExperience: "20",
+    sort: "fee-low",
+    page: "1",
+    limit: "10",
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("doctor search rejects invalid ranges and sort values", () => {
+  assert.equal(
+    searchDoctorsQuerySchema.safeParse({
+      minFee: "2000",
+      maxFee: "500",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    searchDoctorsQuerySchema.safeParse({
+      sort: "random",
+    }).success,
+    false
+  );
+});
+
+// AVAILABILITY
 
 test("slot schema requires end time after start time", () => {
-  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:00:00.000Z", endAt: "2030-01-01T10:30:00.000Z" }).success, true);
-  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:30:00.000Z", endAt: "2030-01-01T10:00:00.000Z" }).success, false);
+  assert.equal(
+    createSlotSchema.safeParse({
+      clinicId: "507f1f77bcf86cd799439012",
+      startAt: "2030-01-01T10:00:00.000Z",
+      endAt: "2030-01-01T10:30:00.000Z",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    createSlotSchema.safeParse({
+      clinicId: "507f1f77bcf86cd799439012",
+      startAt: "2030-01-01T10:30:00.000Z",
+      endAt: "2030-01-01T10:00:00.000Z",
+    }).success,
+    false
+  );
 });
 
+test("slot update requires at least one valid time field", () => {
+  assert.equal(
+    updateSlotSchema.safeParse({}).success,
+    false
+  );
+
+  assert.equal(
+    updateSlotSchema.safeParse({
+      startAt: "2030-01-01T10:00:00.000Z",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    updateSlotSchema.safeParse({
+      unknownField: true,
+    }).success,
+    false
+  );
+});
+
+// APPOINTMENTS
+
 test("appointment booking accepts a slot reference and rejects client-owned identifiers", () => {
-  assert.equal(bookAppointmentSchema.safeParse({ slotId: "507f1f77bcf86cd799439012", reason: "Regular consultation" }).success, true);
-  assert.equal(bookAppointmentSchema.safeParse({ slotId: "507f1f77bcf86cd799439012", reason: "Regular consultation", patientId: "507f1f77bcf86cd799439013" }).success, false);
+  assert.equal(
+    bookAppointmentSchema.safeParse({
+      slotId: "507f1f77bcf86cd799439012",
+      reason: "Regular consultation",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    bookAppointmentSchema.safeParse({
+      slotId: "507f1f77bcf86cd799439012",
+      reason: "Regular consultation",
+      patientId: "507f1f77bcf86cd799439013",
+    }).success,
+    false
+  );
 });
 
 test("appointment status schema only accepts supported state transitions", () => {
-  assert.equal(appointmentStatusSchema.safeParse({ status: "COMPLETED" }).success, true);
-  assert.equal(appointmentStatusSchema.safeParse({ status: "CANCELLED" }).success, true);
-  assert.equal(appointmentStatusSchema.safeParse({ status: "PAID" }).success, false);
-  assert.equal(appointmentStatusSchema.safeParse({ status: "CANCELLED", paymentStatus: "PAID" }).success, false);
+  assert.equal(
+    appointmentStatusSchema.safeParse({
+      status: "COMPLETED",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    appointmentStatusSchema.safeParse({
+      status: "CANCELLED",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    appointmentStatusSchema.safeParse({
+      status: "PAID",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    appointmentStatusSchema.safeParse({
+      status: "CANCELLED",
+      paymentStatus: "PAID",
+    }).success,
+    false
+  );
 });
+
+// PAYMENTS
 
 test("payment checkout schema accepts a valid appointment ID only", () => {
-  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012" }).success, true);
-  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "not-an-object-id" }).success, false);
-  assert.equal(createCheckoutSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012", amount: 1 }).success, false);
+  assert.equal(
+    createCheckoutSchema.safeParse({
+      appointmentId: validObjectId,
+    }).success,
+    true
+  );
+
+  assert.equal(
+    createCheckoutSchema.safeParse({
+      appointmentId: "not-an-object-id",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    createCheckoutSchema.safeParse({
+      appointmentId: validObjectId,
+      amount: 1,
+    }).success,
+    false
+  );
 });
+
+// PRESCRIPTIONS
 
 test("prescription schema validates medicine instructions", () => {
-  assert.equal(createPrescriptionSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012", diagnosisNotes: "Clinical notes", medicines: [{ name: "Example", dosage: "1 tablet", frequency: "Twice daily", duration: "5 days", instructions: "After food" }], advice: "Follow up" }).success, true);
+  assert.equal(
+    createPrescriptionSchema.safeParse({
+      appointmentId: validObjectId,
+      diagnosisNotes: "Clinical notes",
+      medicines: [
+        {
+          name: "Example",
+          dosage: "1 tablet",
+          frequency: "Twice daily",
+          duration: "5 days",
+          instructions: "After food",
+        },
+      ],
+      advice: "Follow up",
+    }).success,
+    true
+  );
 });
+
+// REVIEWS
 
 test("review schema restricts ratings to one through five", () => {
-  assert.equal(createReviewSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012", rating: 5, comment: "Good care" }).success, true);
-  assert.equal(createReviewSchema.safeParse({ appointmentId: "507f1f77bcf86cd799439012", rating: 6 }).success, false);
+  assert.equal(
+    createReviewSchema.safeParse({
+      appointmentId: validObjectId,
+      rating: 5,
+      comment: "Good care",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    createReviewSchema.safeParse({
+      appointmentId: validObjectId,
+      rating: 6,
+    }).success,
+    false
+  );
 });
 
+// AI TRIAGE
+
 test("triage schema bounds symptom input", () => {
-  assert.equal(triageSchema.safeParse({ symptoms: "I have had a headache for three days." }).success, true);
-  assert.equal(triageSchema.safeParse({ symptoms: "short" }).success, false);
+  assert.equal(
+    triageSchema.safeParse({
+      symptoms: "I have had a headache for three days.",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    triageSchema.safeParse({
+      symptoms: "short",
+    }).success,
+    false
+  );
+});
+
+// AI DOCTOR MATCHING
+
+test("AI doctor matching accepts valid matching preferences", () => {
+  assert.equal(
+    matchDoctorsSchema.safeParse({
+      departmentNames: ["Cardiology"],
+      city: "Dhaka",
+      maxFee: 2000,
+      minExperience: 3,
+      limit: 10,
+    }).success,
+    true
+  );
+});
+
+test("AI doctor matching rejects invalid preferences", () => {
+  assert.equal(
+    matchDoctorsSchema.safeParse({
+      departmentNames: [],
+    }).success,
+    false
+  );
+
+  assert.equal(
+    matchDoctorsSchema.safeParse({
+      departmentNames: ["Cardiology"],
+      maxFee: -100,
+    }).success,
+    false
+  );
+});
+
+// SUPPORT TICKETS
+
+test("support ticket creation accepts valid ticket data", () => {
+  assert.equal(
+    createSupportTicketSchema.safeParse({
+      subject: "Billing question",
+      category: "BILLING",
+      message: "I need help with my appointment payment.",
+      appointmentId: validObjectId,
+    }).success,
+    true
+  );
+});
+
+test("support ticket creation rejects invalid or privileged fields", () => {
+  assert.equal(
+    createSupportTicketSchema.safeParse({
+      subject: "Help",
+      category: "BILLING",
+      message: "Short",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    createSupportTicketSchema.safeParse({
+      subject: "Billing question",
+      category: "BILLING",
+      message: "I need help with my appointment payment.",
+      status: "RESOLVED",
+    }).success,
+    false
+  );
+});
+
+test("support ticket update requires at least one allowed field", () => {
+  assert.equal(
+    updateSupportTicketSchema.safeParse({}).success,
+    false
+  );
+
+  assert.equal(
+    updateSupportTicketSchema.safeParse({
+      status: "RESOLVED",
+    }).success,
+    true
+  );
+
+  assert.equal(
+    updateSupportTicketSchema.safeParse({
+      adminReply: "We are checking your issue.",
+    }).success,
+    true
+  );
+});
+
+test("support ticket update rejects unsupported status and unknown fields", () => {
+  assert.equal(
+    updateSupportTicketSchema.safeParse({
+      status: "PENDING",
+    }).success,
+    false
+  );
+
+  assert.equal(
+    updateSupportTicketSchema.safeParse({
+      status: "CLOSED",
+      role: "PATIENT",
+    }).success,
+    false
+  );
 });
