@@ -210,9 +210,6 @@ export const createCheckoutSession = asyncHandler(
             gatewayTransactionId: transactionId,
             gatewaySessionKey: null,
             gatewayCheckoutUrl: null,
-            gatewayValidationId: undefined,
-            bankTransactionId: undefined,
-            cardType: undefined,
             paidAt: null,
             updatedAt: new Date(),
           };
