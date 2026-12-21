@@ -23,10 +23,7 @@ import {
 import { withDoctorScheduleLock } from "./schedule-lock.repository.js";
 
 const isDuplicateKeyError = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === 11000;
+  typeof error === "object" && error !== null && "code" in error && error.code === 11000;
 
 const validateSlotWindow = (startAt: Date, endAt: Date): void => {
   const duration = endAt.getTime() - startAt.getTime();
@@ -47,13 +44,14 @@ export const createDoctorSlot = asyncHandler(async (req: Request, res: Response)
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
   const clinicId = new ObjectId(req.body.clinicId as string);
   const clinic = await getClinicsCollection().findOne({ _id: clinicId, isActive: true });
-
   if (!clinic || !doctor.clinicIds.some((id) => id.equals(clinicId))) {
     throw new AppError(400, "Clinic is not assigned to this doctor");
   }
 
   const startAt = new Date(req.body.startAt as string);
   const endAt = new Date(req.body.endAt as string);
+  const consultationFee = req.body.consultationFee as number;
+  const consultationMode = req.body.consultationMode as "IN_PERSON" | "ONLINE";
   validateSlotWindow(startAt, endAt);
 
   try {
@@ -63,10 +61,7 @@ export const createDoctorSlot = asyncHandler(async (req: Request, res: Response)
         startAt: { $lt: endAt },
         endAt: { $gt: startAt },
       });
-
-      if (overlapping) {
-        throw new AppError(409, "This slot overlaps an existing doctor slot");
-      }
+      if (overlapping) throw new AppError(409, "This slot overlaps an existing doctor slot");
 
       const now = new Date();
       return insertSlot({
@@ -74,6 +69,8 @@ export const createDoctorSlot = asyncHandler(async (req: Request, res: Response)
         clinicId,
         startAt,
         endAt,
+        consultationFee,
+        consultationMode,
         status: "AVAILABLE",
         createdAt: now,
         updatedAt: now,
@@ -83,19 +80,23 @@ export const createDoctorSlot = asyncHandler(async (req: Request, res: Response)
     sendResponse(res, 201, {
       success: true,
       message: "Availability slot created",
-      data: { id: slot._id.toString(), startAt, endAt, status: slot.status },
+      data: {
+        id: slot._id.toString(),
+        startAt: slot.startAt,
+        endAt: slot.endAt,
+        consultationFee: slot.consultationFee,
+        consultationMode: slot.consultationMode,
+        status: slot.status,
+      },
     });
   } catch (error) {
-    if (isDuplicateKeyError(error)) {
-      throw new AppError(409, "A slot already exists at this start time");
-    }
+    if (isDuplicateKeyError(error)) throw new AppError(409, "A slot already exists at this start time");
     throw error;
   }
 });
 
 export const getDoctorSlots = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
-
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
   const pagination = parsePagination(req, { defaultLimit: 50, maxLimit: 100 });
   const [slots, total] = await Promise.all([
@@ -111,6 +112,8 @@ export const getDoctorSlots = asyncHandler(async (req: Request, res: Response) =
       clinicId: slot.clinicId.toString(),
       startAt: slot.startAt,
       endAt: slot.endAt,
+      consultationFee: slot.consultationFee,
+      consultationMode: slot.consultationMode,
       status: slot.status,
     })),
     meta: { page: pagination.page, limit: pagination.limit, total, pages: Math.ceil(total / pagination.limit) },
@@ -120,7 +123,6 @@ export const getDoctorSlots = asyncHandler(async (req: Request, res: Response) =
 export const searchAvailableSlots = asyncHandler(async (req: Request, res: Response) => {
   const doctorId = typeof req.query.doctorId === "string" ? req.query.doctorId : undefined;
   const clinicId = typeof req.query.clinicId === "string" ? req.query.clinicId : undefined;
-
   if ((doctorId && !ObjectId.isValid(doctorId)) || (clinicId && !ObjectId.isValid(clinicId))) {
     throw new AppError(400, "Invalid filter id");
   }
@@ -145,7 +147,6 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
   const doctorFilter = doctorId
     ? { _id: new ObjectId(doctorId), verificationStatus: "APPROVED" as const }
     : { verificationStatus: "APPROVED" as const };
-
   const approvedDoctors = await getDoctorsCollection()
     .find(doctorFilter)
     .project<{ _id: ObjectId; userId: ObjectId }>({ _id: 1, userId: 1 })
@@ -169,11 +170,10 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
 
   let activeClinic = true;
   if (clinicId) {
-    const clinic = await getClinicsCollection().findOne({
+    activeClinic = Boolean(await getClinicsCollection().findOne({
       _id: new ObjectId(clinicId),
       isActive: true,
-    });
-    activeClinic = Boolean(clinic);
+    }));
   }
 
   const filter = {
@@ -198,6 +198,8 @@ export const searchAvailableSlots = asyncHandler(async (req: Request, res: Respo
       clinicId: slot.clinicId.toString(),
       startAt: slot.startAt,
       endAt: slot.endAt,
+      consultationFee: slot.consultationFee,
+      consultationMode: slot.consultationMode,
     })),
     meta: { page: pagination.page, limit: pagination.limit, total, pages: Math.ceil(total / pagination.limit) },
   });
@@ -211,7 +213,12 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
 
   const doctor = await ensureApprovedDoctor(req.currentUser.id);
   const slotId = new ObjectId(slotParam);
-  const body = req.body as { startAt?: string; endAt?: string };
+  const body = req.body as {
+    startAt?: string;
+    endAt?: string;
+    consultationFee?: number;
+    consultationMode?: "IN_PERSON" | "ONLINE";
+  };
 
   try {
     const updated = await withDoctorScheduleLock(doctor._id, async () => {
@@ -221,7 +228,6 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
         status: "AVAILABLE",
         startAt: { $gt: new Date() },
       });
-
       if (!current) throw new AppError(404, "Future available slot not found");
 
       const startAt = body.startAt ? new Date(body.startAt) : current.startAt;
@@ -234,13 +240,17 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
         startAt: { $lt: endAt },
         endAt: { $gt: startAt },
       });
-
       if (overlapping) throw new AppError(409, "This slot overlaps another doctor slot");
-      return updateSlot(slotId, doctor._id, { startAt, endAt });
+
+      return updateSlot(slotId, doctor._id, {
+        startAt,
+        endAt,
+        consultationFee: body.consultationFee ?? current.consultationFee ?? doctor.consultationFee,
+        consultationMode: body.consultationMode ?? current.consultationMode ?? "IN_PERSON",
+      });
     });
 
     if (!updated) throw new AppError(409, "Slot could not be updated");
-
     sendResponse(res, 200, {
       success: true,
       message: "Availability slot updated",
@@ -248,13 +258,13 @@ export const updateDoctorSlot = asyncHandler(async (req: Request, res: Response)
         id: updated._id.toString(),
         startAt: updated.startAt,
         endAt: updated.endAt,
+        consultationFee: updated.consultationFee,
+        consultationMode: updated.consultationMode,
         status: updated.status,
       },
     });
   } catch (error) {
-    if (isDuplicateKeyError(error)) {
-      throw new AppError(409, "A slot already exists at this start time");
-    }
+    if (isDuplicateKeyError(error)) throw new AppError(409, "A slot already exists at this start time");
     throw error;
   }
 });
@@ -269,7 +279,6 @@ export const removeDoctorSlot = asyncHandler(async (req: Request, res: Response)
   const removed = await withDoctorScheduleLock(doctor._id, () =>
     deleteAvailableSlot(new ObjectId(slotParam), doctor._id)
   );
-
   if (!removed) throw new AppError(404, "Future available slot not found");
   sendResponse(res, 200, { success: true, message: "Availability slot deleted" });
 });
