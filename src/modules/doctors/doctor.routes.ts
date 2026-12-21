@@ -4,6 +4,7 @@ import { authorize } from "../../middleware/authorize.js";
 import { validateBody } from "../../middleware/validate.js";
 import {
   applyDoctor,
+  getFeaturedDoctors,
   getMyDoctorProfile,
   getPendingDoctors,
   reviewDoctor,
@@ -12,6 +13,7 @@ import {
 import { applyDoctorSchema, reviewDoctorSchema } from "./doctor.schemas.js";
 
 const router = Router();
+router.get("/featured", getFeaturedDoctors);
 router.get("/", searchDoctors);
 router.post(
   "/apply",
