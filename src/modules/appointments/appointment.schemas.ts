@@ -4,5 +4,5 @@ export const bookAppointmentSchema = z.object({
   reason: z.string().trim().min(5).max(1000),
 }).strict();
 export const appointmentStatusSchema = z.object({
-  status: z.enum(["COMPLETED", "CANCELLED"]),
+  status: z.enum(["IN_PROGRESS", "COMPLETED", "CANCELLED"]),
 }).strict();
