@@ -10,11 +10,13 @@ import {
   countPendingDoctors,
   findDoctorByUserId,
   listApprovedDoctors,
+  listFeaturedDoctors,
   listPendingDoctors,
 } from "./doctor.repository.js";
 import { applyAsDoctor, reviewDoctorApplication } from "./doctor.service.js";
 import { toPublicDoctor } from "./doctor.types.js";
 import { getUsersCollection } from "../users/user.repository.js";
+import { getClinicsCollection } from "../clinics/clinic.repository.js";
 
 const optionalNumber = (
   value: unknown,
@@ -152,9 +154,41 @@ export const reviewDoctor = asyncHandler(async (req: Request, res: Response) => 
   });
 });
 
+export const getFeaturedDoctors = asyncHandler(async (req: Request, res: Response) => {
+  const requestedLimit = req.query.limit === undefined ? 8 : Number(req.query.limit);
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 20) {
+    throw new AppError(400, "limit must be an integer between 1 and 20");
+  }
+
+  const doctors = await listFeaturedDoctors(requestedLimit);
+  sendResponse(res, 200, {
+    success: true,
+    message: "Featured specialists retrieved",
+    data: doctors.map((doctor) => ({
+      id: doctor._id.toString(),
+      userId: doctor.userId.toString(),
+      name: doctor.name,
+      departmentId: doctor.departmentId.toString(),
+      clinicIds: doctor.clinicIds.map((id) => id.toString()),
+      qualifications: doctor.qualifications,
+      experienceYears: doctor.experienceYears,
+      consultationFee: doctor.consultationFee,
+      bio: doctor.bio,
+      rating: doctor.rating,
+      reviewCount: doctor.reviewCount,
+      createdAt: doctor.createdAt,
+    })),
+  });
+});
+
 export const searchDoctors = asyncHandler(async (req: Request, res: Response) => {
   const department = typeof req.query.departmentId === "string" ? req.query.departmentId : undefined;
   const clinic = typeof req.query.clinicId === "string" ? req.query.clinicId : undefined;
+  const city = typeof req.query.city === "string"
+    ? req.query.city.trim().slice(0, 80)
+    : typeof req.query.location === "string"
+      ? req.query.location.trim().slice(0, 80)
+      : "";
   const queryText = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
 
   if ((department && !ObjectId.isValid(department)) || (clinic && !ObjectId.isValid(clinic))) {
@@ -193,6 +227,25 @@ export const searchDoctors = asyncHandler(async (req: Request, res: Response) =>
 
   if (department) filter.departmentId = new ObjectId(department);
   if (clinic) filter.clinicId = new ObjectId(clinic);
+  if (city) {
+    const escapedCity = city.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\  if (department) filter.departmentId = new ObjectId(department);
+  if (clinic) filter.clinicId = new ObjectId(clinic);");
+    const cityClinics = await getClinicsCollection()
+      .find({ isActive: true, city: { $regex: escapedCity, $options: "i" } })
+      .project<{ _id: ObjectId }>({ _id: 1 })
+      .limit(100)
+      .toArray();
+    filter.clinicIds = cityClinics.map((item) => item._id);
+    if (filter.clinicIds.length === 0) {
+      sendResponse(res, 200, {
+        success: true,
+        message: "Doctors retrieved",
+        data: [],
+        meta: { page: pagination.page, limit: pagination.limit, total: 0, pages: 0 },
+      });
+      return;
+    }
+  }
   if (minFee !== undefined) filter.minFee = minFee;
   if (maxFee !== undefined) filter.maxFee = maxFee;
   if (minExperience !== undefined) filter.minExperience = minExperience;
