@@ -23,6 +23,12 @@ export interface UserDocument {
   passwordHash: string;
   role: UserRole;
   accountStatus: AccountStatus;
+  phone?: string | null;
+  bio?: string;
+  address?: string;
+  city?: string;
+  postalCode?: string;
+  avatarUrl?: string | null;
   emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -40,6 +46,12 @@ export interface AuthenticatedUser {
 }
 
 export type PublicUser = AuthenticatedUser & {
+  phone: string | null;
+  bio: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  avatarUrl: string | null;
   emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -51,6 +63,12 @@ export const toPublicUser = (user: UserDocument): PublicUser => ({
   email: user.email,
   role: user.role,
   accountStatus: user.accountStatus,
+  phone: user.phone ?? null,
+  bio: user.bio ?? "",
+  address: user.address ?? "",
+  city: user.city ?? "",
+  postalCode: user.postalCode ?? "",
+  avatarUrl: user.avatarUrl ?? null,
   emailVerifiedAt: user.emailVerifiedAt,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
