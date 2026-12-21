@@ -183,11 +183,17 @@ export interface FeaturedDoctorRecord {
 }
 
 export const listFeaturedDoctors = async (
-  limit = 8
+  limit = 8,
+  departmentIds?: ObjectId[]
 ): Promise<FeaturedDoctorRecord[]> =>
   getDoctorsCollection()
     .aggregate<FeaturedDoctorRecord>([
-      { $match: { verificationStatus: "APPROVED" } },
+      {
+        $match: {
+          verificationStatus: "APPROVED",
+          ...(departmentIds ? { departmentId: { $in: departmentIds } } : {}),
+        },
+      },
       {
         $lookup: {
           from: "users",
