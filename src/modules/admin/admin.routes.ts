@@ -1,12 +1,36 @@
+
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate.js";
 import { authorize } from "../../middleware/authorize.js";
 import { validateBody } from "../../middleware/validate.js";
-import { listAppointments, listUsers, updateUserStatus } from "./admin.controller.js";
+
+import {
+  listAppointments,
+  listUsers,
+  updateUserStatus,
+} from "./admin.controller.js";
+
+import {
+  listAdminPayments,
+  getAdminPaymentById,
+} from "./admin-payment.controller.js";
+
 import { updateUserStatusSchema } from "./admin.schemas.js";
+
 const router = Router();
+
 router.use(authenticate, authorize("ADMIN"));
+
 router.get("/users", listUsers);
 router.get("/appointments", listAppointments);
-router.patch("/users/:id/status", validateBody(updateUserStatusSchema), updateUserStatus);
+
+router.get("/payments", listAdminPayments);
+router.get("/payments/:id", getAdminPaymentById);
+
+router.patch(
+  "/users/:id/status",
+  validateBody(updateUserStatusSchema),
+  updateUserStatus
+);
+
 export const adminRoutes = router;
