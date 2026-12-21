@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { getMongoClient } from "../../config/database.js";
+import { env } from "../../config/env.js";
 import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
@@ -214,6 +215,13 @@ export const changeAppointmentStatus = asyncHandler(
 
         if (status === "COMPLETED" && appointment.paymentStatus === "PENDING") {
           throw new AppError(409, "The appointment cannot be completed while payment is pending");
+        }
+        if (
+          status === "COMPLETED" &&
+          env.STRIPE_SECRET_KEY &&
+          appointment.paymentStatus !== "PAID"
+        ) {
+          throw new AppError(409, "A successful payment is required before completing this appointment");
         }
 
         if (doctor && status === "COMPLETED" && appointment.endAt > new Date()) {
