@@ -32,6 +32,7 @@ export const startApiTestServer = async () => {
       payments,
       prescriptions,
       reviews,
+      medicalRecords,
     ] = await Promise.all([
       import("../../src/app.js"),
       import("../../src/config/database.js"),
