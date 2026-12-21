@@ -14,10 +14,10 @@ export interface PaymentDocument {
   gatewayTransactionId?: string;
   gatewaySessionKey?: string | null;
   gatewayCheckoutUrl?: string | null;
-  gatewayValidationId?: string;
-  bankTransactionId?: string;
-  cardType?: string;
-  riskLevel?: number;
+  gatewayValidationId?: string | null;
+  bankTransactionId?: string | null;
+  cardType?: string | null;
+  riskLevel?: number | null;
   stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
   stripePaymentIntentId: string | null;
