@@ -1,3 +1,4 @@
+
 import type { ObjectId } from "mongodb";
 
 export const USER_ROLES = {
@@ -21,6 +22,11 @@ export interface UserDocument {
   name: string;
   email: string;
   passwordHash: string;
+
+  phone?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+
   role: UserRole;
   accountStatus: AccountStatus;
   emailVerifiedAt: Date | null;
@@ -40,15 +46,25 @@ export interface AuthenticatedUser {
 }
 
 export type PublicUser = AuthenticatedUser & {
+  phone: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
   emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
 
+export type ProfileUpdate = Partial<
+  Pick<UserDocument, "name" | "phone" | "bio" | "avatarUrl">
+>;
+
 export const toPublicUser = (user: UserDocument): PublicUser => ({
   id: user._id.toString(),
   name: user.name,
   email: user.email,
+  phone: user.phone ?? null,
+  bio: user.bio ?? null,
+  avatarUrl: user.avatarUrl ?? null,
   role: user.role,
   accountStatus: user.accountStatus,
   emailVerifiedAt: user.emailVerifiedAt,

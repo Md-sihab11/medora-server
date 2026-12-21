@@ -5,7 +5,12 @@ import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { asyncHandler } from "../../lib/async-handler.js";
-import { findUserById,updateUserProfile, } from "./user.repository.js";
+
+import {
+  findUserById,
+  updateUserProfile,
+} from "./user.repository.js";
+
 import { toPublicUser } from "./user.types.js";
 
 export const getMyProfile = asyncHandler(
@@ -29,6 +34,7 @@ export const getMyProfile = asyncHandler(
     });
   }
 );
+
 export const updateMyProfile = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     if (!req.currentUser) {
@@ -37,7 +43,7 @@ export const updateMyProfile = asyncHandler(
 
     const updatedUser = await updateUserProfile(
       new ObjectId(req.currentUser.id),
-      req.body.name
+      req.body
     );
 
     if (!updatedUser) {

@@ -2,7 +2,11 @@
 import { ObjectId, type Collection } from "mongodb";
 
 import { getDatabase } from "../../config/database.js";
-import type { NewUser, UserDocument } from "./user.types.js";
+import type {
+  NewUser,
+  ProfileUpdate,
+  UserDocument,
+} from "./user.types.js";
 
 const USERS_COLLECTION = "users";
 
@@ -38,8 +42,13 @@ export const findUserById = async (
 export const insertUser = async (
   user: NewUser
 ): Promise<UserDocument["_id"]> => {
-  const document: UserDocument = { _id: new ObjectId(), ...user };
+  const document: UserDocument = {
+    _id: new ObjectId(),
+    ...user,
+  };
+
   await getUsersCollection().insertOne(document);
+
   return document._id;
 };
 
@@ -60,13 +69,13 @@ export const updateLastLogin = async (
 
 export const updateUserProfile = async (
   userId: ObjectId,
-  name: string
+  updates: ProfileUpdate
 ): Promise<UserDocument | null> => {
   const result = await getUsersCollection().updateOne(
     { _id: userId },
     {
       $set: {
-        name,
+        ...updates,
         updatedAt: new Date(),
       },
     }
