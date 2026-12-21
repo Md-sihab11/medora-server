@@ -12,6 +12,7 @@ import { ensurePrescriptionIndexes } from "./modules/prescriptions/index.js";
 import { ensureReviewIndexes } from "./modules/reviews/index.js";
 import { ensurePaymentIndexes } from "./modules/payments/index.js";
 import { ensureSupportIndexes } from "./modules/support/index.js";
+import { ensureMedicalRecordIndexes } from "./modules/medical-records/index.js";
 
 const startServer = async (): Promise<void> => {
     try {
@@ -26,6 +27,7 @@ const startServer = async (): Promise<void> => {
         await ensurePrescriptionIndexes();
         await ensureReviewIndexes();
         await ensureSupportIndexes();
+        await ensureMedicalRecordIndexes();
 
         const server = app.listen(env.PORT, () => {
             console.log(`CareSync API running on port ${env.PORT}`);
@@ -43,7 +45,7 @@ const startServer = async (): Promise<void> => {
         process.on("SIGINT", shutdown);
         process.on("SIGTERM", shutdown);
     } catch (error) {
-        console.error("Failed to start Medora API:", error);
+        console.error("Failed to start CareSync API:", error);
         process.exit(1);
     }
 };
