@@ -77,6 +77,8 @@ test("booking is atomic under concurrency and cancellation releases its slot", {
         clinicId: clinic.data.data.id,
         startAt: start.toISOString(),
         endAt: end.toISOString(),
+      consultationFee: 1200,
+      consultationMode: "IN_PERSON",
       });
     };
 
@@ -88,6 +90,8 @@ test("booking is atomic under concurrency and cancellation releases its slot", {
       clinicId: clinic.data.data.id,
       startAt: new Date(Date.parse(slot.data.data.startAt) + 5 * 60 * 1000).toISOString(),
       endAt: new Date(Date.parse(slot.data.data.endAt) + 10 * 60 * 1000).toISOString(),
+      consultationFee: 1200,
+      consultationMode: "IN_PERSON",
     });
     assert.equal(overlap.response.status, 409);
 
