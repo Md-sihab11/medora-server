@@ -29,10 +29,10 @@ export const bookAppointment = asyncHandler(
     const slotId = new ObjectId(req.body.slotId as string);
     const patientId = new ObjectId(req.currentUser.id);
     const session = getMongoClient().startSession();
-    let appointment: AppointmentDocument | null = null;
+    let appointment: AppointmentDocument | undefined;
 
     try {
-      await session.withTransaction(async () => {
+      appointment = await session.withTransaction(async () => {
         const now = new Date();
         const slot = await getSlotsCollection().findOneAndUpdate(
           {
@@ -69,7 +69,7 @@ export const bookAppointment = asyncHandler(
 
         if (!doctorUser) throw new AppError(409, "Doctor account is unavailable for booking");
 
-        appointment = await insertAppointment(
+        return insertAppointment(
           {
             patientId,
             doctorId: slot.doctorId,
@@ -169,10 +169,10 @@ export const changeAppointmentStatus = asyncHandler(
       : null;
     const currentUserId = new ObjectId(req.currentUser.id);
     const session = getMongoClient().startSession();
-    let updated: AppointmentDocument | null = null;
+    let updated: AppointmentDocument | undefined;
 
     try {
-      await session.withTransaction(async () => {
+      updated = await session.withTransaction(async () => {
         const appointment = await findAppointmentById(
           new ObjectId(appointmentId),
           session
@@ -228,13 +228,13 @@ export const changeAppointmentStatus = asyncHandler(
           throw new AppError(409, "An appointment can be completed only after its scheduled end time");
         }
 
-        updated = await updateAppointmentStatus(
+        const changedAppointment = await updateAppointmentStatus(
           appointment._id,
           status,
           session
         );
 
-        if (!updated) {
+        if (!changedAppointment) {
           throw new AppError(409, "Appointment or payment state changed. Refresh and try again");
         }
 
@@ -249,6 +249,8 @@ export const changeAppointmentStatus = asyncHandler(
             throw new AppError(409, "Appointment slot state changed. Refresh and try again");
           }
         }
+
+        return changedAppointment;
       });
     } finally {
       await session.endSession();
