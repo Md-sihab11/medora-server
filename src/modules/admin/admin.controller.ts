@@ -90,7 +90,7 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
   const pagination = parsePagination(req, { defaultLimit: 20, maxLimit: 100 });
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
 
-  if (status && !["BOOKED", "COMPLETED", "CANCELLED"].includes(status)) {
+  if (status && !["BOOKED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].includes(status)) {
     throw new AppError(400, "Invalid appointment status");
   }
 
@@ -119,6 +119,8 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
       clinicId: appointment.clinicId.toString(),
       startAt: appointment.startAt,
       endAt: appointment.endAt,
+      consultationFee: appointment.consultationFee,
+      consultationMode: appointment.consultationMode ?? "IN_PERSON",
       status: appointment.status,
       paymentStatus: appointment.paymentStatus,
       createdAt: appointment.createdAt,
