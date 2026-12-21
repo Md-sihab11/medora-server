@@ -106,9 +106,11 @@ export const getOperatorAnalytics = asyncHandler(
       }
       : {};
 
+    // Revenue is grouped by when the payment actually succeeded,
+    // not when the pending payment record was first created.
     const paymentDateFilter = from
       ? {
-        createdAt: {
+        paidAt: {
           $gte: from,
           $lte: to,
         },
