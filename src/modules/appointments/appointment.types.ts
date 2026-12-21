@@ -2,6 +2,7 @@ import type { ObjectId } from "mongodb";
 
 export type AppointmentStatus =
   | "BOOKED"
+  | "IN_PROGRESS"
   | "COMPLETED"
   | "CANCELLED";
 
@@ -21,6 +22,7 @@ export interface AppointmentDocument {
   endAt: Date;
   reason: string;
   consultationFee: number;
+  consultationMode?: "IN_PERSON" | "ONLINE";
   status: AppointmentStatus;
   paymentStatus: AppointmentPaymentStatus;
   createdAt: Date;
