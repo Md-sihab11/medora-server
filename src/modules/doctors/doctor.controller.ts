@@ -228,10 +228,8 @@ export const searchDoctors = asyncHandler(async (req: Request, res: Response) =>
   if (department) filter.departmentId = new ObjectId(department);
   if (clinic) filter.clinicId = new ObjectId(clinic);
   if (city) {
-    const escapedCity = city.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\  if (department) filter.departmentId = new ObjectId(department);
-  if (clinic) filter.clinicId = new ObjectId(clinic);");
     const cityClinics = await getClinicsCollection()
-      .find({ isActive: true, city: { $regex: escapedCity, $options: "i" } })
+      .find({ isActive: true, city })
       .project<{ _id: ObjectId }>({ _id: 1 })
       .limit(100)
       .toArray();
