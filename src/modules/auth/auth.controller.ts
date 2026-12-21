@@ -5,9 +5,9 @@ import { getCurrentUser, loginUser, registerUser } from "./auth.service.js";
 import type { LoginInput, RegisterInput } from "./auth.schemas.js";
 
 export const register = async (req: Request, res: Response): Promise<void> => {
-  const result = await registerPatient(req.body as RegisterInput);
+  const result = await registerUser(req.body as RegisterInput);
   res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions);
-  sendResponse(res, 201, { success: true, message: "Patient account created successfully", data: { user: result.user } });
+  sendResponse(res, 201, { success: true, message: "Account created successfully", data: { user: result.user } });
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
