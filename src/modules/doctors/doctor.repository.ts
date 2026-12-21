@@ -1,4 +1,4 @@
-import { ObjectId, type Collection, type Filter } from "mongodb";
+import { ObjectId, type ClientSession, type Collection, type Filter } from "mongodb";
 import { getDatabase } from "../../config/database.js";
 import type { DoctorDocument, NewDoctor } from "./doctor.types.js";
 
@@ -25,8 +25,8 @@ export const ensureDoctorIndexes = async (): Promise<void> => {
   );
 };
 
-export const findDoctorById = (id: ObjectId): Promise<DoctorDocument | null> =>
-  getDoctorsCollection().findOne({ _id: id });
+export const findDoctorById = (id: ObjectId, session?: ClientSession): Promise<DoctorDocument | null> =>
+  getDoctorsCollection().findOne({ _id: id }, session ? { session } : {});
 
 export const findDoctorByUserId = (userId: ObjectId): Promise<DoctorDocument | null> =>
   getDoctorsCollection().findOne({ userId });
