@@ -6,8 +6,14 @@ import { startApiTestServer } from "../helpers/api-test-server.js";
 test("registration, roles and doctor approval workflow", { timeout: 120000 }, async () => {
   const api = await startApiTestServer();
   try {
-    const call = async (path: string, method = "GET", cookie?: string, body?: unknown) => {
-      const headers: Record<string, string> = { origin: "http://localhost:3000" };
+    const call = async (
+      path: string,
+      method = "GET",
+      cookie?: string,
+      body?: unknown,
+      origin = "http://localhost:3000"
+    ) => {
+      const headers: Record<string, string> = { origin };
       if (cookie) headers.cookie = cookie;
       if (body !== undefined) headers["content-type"] = "application/json";
       const response = await fetch(api.baseUrl + path, {
@@ -93,7 +99,7 @@ test("registration, roles and doctor approval workflow", { timeout: 120000 }, as
 
     const profile = await call("/api/doctors/me", "GET", applicant);
     assert.equal(profile.response.status, 200);
-    assert.equal(profile.data.data.licenseNumber, "LICENSE-001");
+    assert.equal(profile.data.data.licenseNumber, "LICENSE-002");
 
     const publicSearch = await call("/api/doctors?q=Applicant");
     assert.equal(publicSearch.response.status, 200);
@@ -104,8 +110,14 @@ test("registration, roles and doctor approval workflow", { timeout: 120000 }, as
     const secondApply = await call("/api/doctors/apply", "POST", applicant, application);
     assert.equal(secondApply.response.status, 409);
 
-    const badOrigin = await call("/api/users/me", "PATCH", applicant, { name: "Blocked" });
-    assert.equal(badOrigin.response.status, 200);
+    const badOrigin = await call(
+      "/api/users/me",
+      "PATCH",
+      applicant,
+      { name: "Blocked" },
+      "https://untrusted.example"
+    );
+    assert.equal(badOrigin.response.status, 403);
   } finally {
     await api.stop();
   }
