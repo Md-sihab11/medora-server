@@ -133,3 +133,35 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
     },
   });
 });
+
+
+export const updateUserRole = asyncHandler(async (req: Request, res: Response) => {
+  const userId = getRouteParam(req.params.id);
+  if (!userId || !ObjectId.isValid(userId)) {
+    throw new AppError(400, "Invalid user id");
+  }
+  if (!req.currentUser) throw new AppError(401, "Authentication required");
+  if (req.currentUser.id === userId) {
+    throw new AppError(400, "You cannot change your own role");
+  }
+
+  const role = (req.body as { role: "PATIENT" | "DOCTOR" }).role;
+  const users = getUsersCollection();
+  const result = await users.updateOne(
+    { _id: new ObjectId(userId), role: { $ne: "ADMIN" } },
+    { $set: { role, updatedAt: new Date() } }
+  );
+  if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
+
+  const user = await users.findOne(
+    { _id: new ObjectId(userId) },
+    { projection: { passwordHash: 0 } }
+  );
+  if (!user) throw new AppError(404, "User not found");
+
+  sendResponse(res, 200, {
+    success: true,
+    message: "User role updated",
+    data: { id: user._id.toString(), name: user.name, role: user.role },
+  });
+});
