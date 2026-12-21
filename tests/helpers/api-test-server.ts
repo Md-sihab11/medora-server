@@ -44,6 +44,7 @@ export const startApiTestServer = async () => {
       import("../../src/modules/payments/index.js"),
       import("../../src/modules/prescriptions/index.js"),
       import("../../src/modules/reviews/index.js"),
+      import("../../src/modules/medical-records/index.js"),
     ]);
 
     closeDatabase = database.closeDatabase;
@@ -59,6 +60,7 @@ export const startApiTestServer = async () => {
       payments.ensurePaymentIndexes(),
       prescriptions.ensurePrescriptionIndexes(),
       reviews.ensureReviewIndexes(),
+      medicalRecords.ensureMedicalRecordIndexes(),
     ]);
 
     server = app.listen(0);
