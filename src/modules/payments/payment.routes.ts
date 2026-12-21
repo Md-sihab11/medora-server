@@ -5,15 +5,23 @@ import { validateBody } from "../../middleware/validate.js";
 import { checkoutRateLimiter } from "../../middleware/rate-limit.js";
 import {
   createCheckoutSession,
+  getAdminPaymentHistory,
+  getAppointmentPaymentStatus,
+  getMyPaymentHistory,
+  handleSslCommerzIpn,
+  handleSslCommerzReturn,
   handleStripeWebhook,
-  getAppointmentPaymentStatus
 } from "./payment.controller.js";
 import { createCheckoutSchema } from "./payment.schemas.js";
 
 const router = Router();
 
-// Stripe webhook: Public route authenticated by the Stripe signature.
+// Provider callbacks are public, but each provider response is verified server-to-server.
 router.post("/webhook", handleStripeWebhook);
+router.post("/sslcommerz/success", handleSslCommerzReturn);
+router.post("/sslcommerz/fail", handleSslCommerzReturn);
+router.post("/sslcommerz/cancel", handleSslCommerzReturn);
+router.post("/sslcommerz/ipn", handleSslCommerzIpn);
 
 router.use(authenticate);
 router.post(
@@ -23,6 +31,7 @@ router.post(
   validateBody(createCheckoutSchema),
   createCheckoutSession
 );
+router.get("/me", authorize("PATIENT"), getMyPaymentHistory);
 router.get(
   "/appointment/:appointmentId",
   authorize("PATIENT"),
@@ -30,3 +39,7 @@ router.get(
 );
 
 export const paymentRoutes = router;
+
+export const adminPaymentRoutes = Router();
+adminPaymentRoutes.use(authenticate, authorize("ADMIN"));
+adminPaymentRoutes.get("/", getAdminPaymentHistory);
