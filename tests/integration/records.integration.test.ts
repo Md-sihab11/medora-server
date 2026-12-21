@@ -74,6 +74,8 @@ test("completed appointments support prescriptions, reviews and payment guards",
       clinicId: clinic.data.data.id,
       startAt: start.toISOString(),
       endAt: end.toISOString(),
+      consultationFee: 900,
+      consultationMode: "ONLINE",
     });
     assert.equal(slot.response.status, 201);
 
@@ -85,8 +87,16 @@ test("completed appointments support prescriptions, reviews and payment guards",
 
     await api.database.collection("appointments").updateOne(
       { _id: new ObjectId(appointmentId) },
-      { $set: { endAt: new Date(Date.now() - 15 * 60 * 1000) } }
+      { $set: {
+        startAt: new Date(Date.now() - 60 * 60 * 1000),
+        endAt: new Date(Date.now() - 15 * 60 * 1000),
+      } }
     );
+
+    const inProgress = await call(`/api/appointments/${appointmentId}/status`, "PATCH", doctor, {
+      status: "IN_PROGRESS",
+    });
+    assert.equal(inProgress.response.status, 200);
 
     const completed = await call(`/api/appointments/${appointmentId}/status`, "PATCH", doctor, {
       status: "COMPLETED",
