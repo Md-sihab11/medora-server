@@ -99,8 +99,13 @@ export interface DoctorSearchFilter {
 const buildDoctorSearchQuery = (filter: DoctorSearchFilter): Filter<DoctorDocument> => {
   const query: Filter<DoctorDocument> = { verificationStatus: "APPROVED" };
   if (filter.departmentId) query.departmentId = filter.departmentId;
-  if (filter.clinicId) query.clinicIds = filter.clinicId;
-  if (filter.clinicIds) query.clinicIds = { $in: filter.clinicIds };
+  if (filter.clinicId && filter.clinicIds) {
+    query.clinicIds = { $all: [filter.clinicId], $in: filter.clinicIds };
+  } else if (filter.clinicId) {
+    query.clinicIds = filter.clinicId;
+  } else if (filter.clinicIds) {
+    query.clinicIds = { $in: filter.clinicIds };
+  }
   if (filter.userIds) query.userId = { $in: filter.userIds };
 
   if (filter.minFee !== undefined || filter.maxFee !== undefined) {
