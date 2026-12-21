@@ -33,8 +33,8 @@ test("doctor application cannot supply review status or reviewer fields", () => 
 });
 
 test("slot schema requires end time after start time", () => {
-  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:00:00.000Z", endAt: "2030-01-01T10:30:00.000Z" }).success, true);
-  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:30:00.000Z", endAt: "2030-01-01T10:00:00.000Z" }).success, false);
+  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:00:00.000Z", endAt: "2030-01-01T10:30:00.000Z", consultationFee: 1000, consultationMode: "ONLINE" }).success, true);
+  assert.equal(createSlotSchema.safeParse({ clinicId: "507f1f77bcf86cd799439012", startAt: "2030-01-01T10:30:00.000Z", endAt: "2030-01-01T10:00:00.000Z", consultationFee: 1000, consultationMode: "ONLINE" }).success, false);
 });
 
 test("appointment booking accepts a slot reference and rejects client-owned identifiers", () => {
