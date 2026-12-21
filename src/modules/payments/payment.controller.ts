@@ -3,28 +3,45 @@ import type { Request, Response } from "express";
 import type Stripe from "stripe";
 import { ObjectId } from "mongodb";
 import { AppError } from "../../application/errors/app-error.js";
-import { asyncHandler } from "../../lib/async-handler.js";
-import { sendResponse } from "../../lib/api-response.js";
-import { getRouteParam } from "../../lib/helpers.js";
 import { env } from "../../config/env.js";
 import { getStripeClient } from "../../config/stripe.js";
+import { findUserById } from "../users/user.repository.js";
 import {
   findAppointmentById,
   updateAppointmentPaymentStatus,
 } from "../appointments/appointment.repository.js";
+import { asyncHandler } from "../../lib/async-handler.js";
+import { sendResponse } from "../../lib/api-response.js";
+import { getRouteParam } from "../../lib/helpers.js";
+import { parsePagination } from "../../lib/pagination.js";
 import {
   attachWebhookCheckoutSession,
+  countPaymentsForAdmin,
+  countPaymentsForPatient,
   findPaymentByAppointmentId,
+  findPaymentByGatewayTransactionId,
   findPaymentByIdAndAttemptId,
   findPaymentBySessionId,
   initializePendingPaymentAttempt,
   insertPayment,
+  listPaymentsForAdmin,
+  listPaymentsForPatient,
   markUnstartedPaymentAttemptFailed,
   preparePaymentForRetry,
+  prepareSslCommerzPaymentForRetry,
+  saveSslCommerzRiskLevel,
   updatePaymentCheckoutSession,
   updatePaymentStatus,
+  updateSslCommerzPaymentStatus,
+  updateSslCommerzSession,
 } from "./payment.repository.js";
-import type { PaymentDocument } from "./payment.types.js";
+import {
+  createSslCommerzSession,
+  querySslCommerzTransaction,
+  validateSslCommerzTransaction,
+  type SslCommerzValidationResponse,
+} from "./sslcommerz.service.js";
+import type { PaymentDocument, PaymentStatus } from "./payment.types.js";
 
 const isDuplicateKeyError = (error: unknown): boolean =>
   typeof error === "object" &&
@@ -39,51 +56,91 @@ const toPaymentIntentId = (
     ? paymentIntent
     : paymentIntent?.id ?? null;
 
+const paymentProviderAvailable = (gateway: "SSLCOMMERZ" | "STRIPE"): boolean =>
+  gateway === "SSLCOMMERZ"
+    ? Boolean(env.SSLCOMMERZ_STORE_ID && env.SSLCOMMERZ_STORE_PASSWORD)
+    : Boolean(env.STRIPE_SECRET_KEY);
+
+const createPaymentRecord = async (input: {
+  appointmentId: ObjectId;
+  patientId: ObjectId;
+  amount: number;
+  gateway: "SSLCOMMERZ" | "STRIPE";
+  transactionId?: string;
+  attemptId?: string;
+}): Promise<PaymentDocument> => {
+  const now = new Date();
+  return insertPayment({
+    appointmentId: input.appointmentId,
+    patientId: input.patientId,
+    amount: input.amount,
+    currency: "bdt",
+    status: "PENDING",
+    gateway: input.gateway,
+    ...(input.transactionId ? { gatewayTransactionId: input.transactionId } : {}),
+    ...(input.attemptId ? { stripeAttemptId: input.attemptId } : {}),
+    stripeCheckoutSessionId: null,
+    stripePaymentIntentId: null,
+    createdAt: now,
+    updatedAt: now,
+    paidAt: null,
+  });
+};
+
 export const createCheckoutSession = asyncHandler(
   async (req: Request, res: Response) => {
-    if (!req.currentUser) {
-      throw new AppError(401, "Authentication required");
+    if (!req.currentUser) throw new AppError(401, "Authentication required");
+
+    const requestedGateway = req.body.gateway as "SSLCOMMERZ" | "STRIPE" | undefined;
+    const defaultGateway = paymentProviderAvailable("SSLCOMMERZ")
+      ? "SSLCOMMERZ"
+      : "STRIPE";
+    const gateway = requestedGateway ?? defaultGateway;
+
+    if (!paymentProviderAvailable(gateway)) {
+      throw new AppError(503, `${gateway} payments are not configured`);
     }
 
-    // Fail before writing a payment record if payment configuration is missing.
-    const stripe = getStripeClient();
     const appointmentId = new ObjectId(req.body.appointmentId as string);
     const appointment = await findAppointmentById(appointmentId);
-
-    if (!appointment) {
-      throw new AppError(404, "Appointment not found");
-    }
+    if (!appointment) throw new AppError(404, "Appointment not found");
 
     const patientId = new ObjectId(req.currentUser.id);
-
     if (!appointment.patientId.equals(patientId)) {
       throw new AppError(403, "You cannot pay for this appointment");
     }
-
     if (appointment.status !== "BOOKED") {
       throw new AppError(409, "Appointment is not available for payment");
     }
-
     if (appointment.paymentStatus === "PAID") {
       throw new AppError(409, "Appointment is already paid");
     }
 
     if (
       !Number.isFinite(appointment.consultationFee) ||
-      appointment.consultationFee <= 0
+      appointment.consultationFee < 10 ||
+      appointment.consultationFee > 500000
     ) {
-      throw new AppError(400, "Invalid appointment fee");
+      throw new AppError(400, "Consultation fee must be between BDT 10 and BDT 500,000");
     }
 
-    const amountInMinorUnits = Math.round(
-      appointment.consultationFee * 100
-    );
-
+    const amountInMinorUnits = Math.round(appointment.consultationFee * 100);
     if (!Number.isSafeInteger(amountInMinorUnits) || amountInMinorUnits <= 0) {
       throw new AppError(400, "Appointment fee is outside the supported payment range");
     }
 
+    const patient = await findUserById(patientId);
+    if (!patient || patient.accountStatus !== "ACTIVE") {
+      throw new AppError(401, "Patient account is unavailable");
+    }
+
+    if (gateway === "SSLCOMMERZ" && !patient.phone) {
+      throw new AppError(400, "Add a valid phone number to your profile before starting SSLCommerz checkout");
+    }
+
     let payment: PaymentDocument;
+    let attemptId: string | undefined;
+    let transactionId: string | undefined;
     const existingPayment = await findPaymentByAppointmentId(appointmentId);
 
     if (existingPayment) {
@@ -91,99 +148,117 @@ export const createCheckoutSession = asyncHandler(
         throw new AppError(409, "Appointment is already paid");
       }
 
-      if (
-        existingPayment.status === "PENDING" &&
-        existingPayment.stripeCheckoutSessionId === null
-      ) {
-        // Reuse the same attempt and idempotency key after an ambiguous
-        // Stripe network failure. Concurrent requests will receive one session.
-        if (existingPayment.stripeAttemptId) {
+      if (existingPayment.status === "PENDING") {
+        const existingGateway = existingPayment.gateway ?? "STRIPE";
+        if (existingGateway !== gateway) {
+          throw new AppError(409, "A payment attempt is already in progress with another gateway");
+        }
+
+        if (gateway === "SSLCOMMERZ" && existingPayment.gatewayCheckoutUrl) {
+          sendResponse(res, 200, {
+            success: true,
+            message: "Existing SSLCommerz checkout session retrieved",
+            data: {
+              paymentId: existingPayment._id.toString(),
+              gateway,
+              checkoutUrl: existingPayment.gatewayCheckoutUrl,
+            },
+          });
+          return;
+        }
+
+        if (gateway === "STRIPE" && existingPayment.stripeCheckoutSessionId) {
+          throw new AppError(409, "A Stripe checkout session is already in progress");
+        }
+
+        if (gateway === "SSLCOMMERZ" && existingPayment.gatewayTransactionId) {
+          throw new AppError(409, "An SSLCommerz payment attempt is still being processed");
+        }
+
+        if (gateway === "STRIPE" && existingPayment.stripeAttemptId) {
           payment = existingPayment;
-        } else {
-          // Backward compatibility for payment records created before attempt IDs.
-          const attemptId = randomUUID();
+          attemptId = existingPayment.stripeAttemptId;
+        } else if (gateway === "STRIPE") {
+          attemptId = randomUUID();
           const initialized = await initializePendingPaymentAttempt(
             existingPayment._id,
             existingPayment.updatedAt,
             attemptId
           );
-
           if (!initialized) {
-            throw new AppError(
-              409,
-              "Payment state changed. Refresh and try again"
-            );
+            throw new AppError(409, "Payment state changed. Refresh and try again");
           }
-
+          payment = { ...existingPayment, gateway: "STRIPE", stripeAttemptId: attemptId };
+        } else {
+          throw new AppError(409, "Payment attempt is already in progress");
+        }
+      } else {
+        if (gateway === "SSLCOMMERZ") {
+          transactionId = `CS${Date.now()}${randomUUID().replace(/-/g, "").slice(0, 8)}`.slice(0, 30);
+          const prepared = await prepareSslCommerzPaymentForRetry(
+            existingPayment._id,
+            existingPayment.updatedAt,
+            transactionId
+          );
+          if (!prepared) {
+            throw new AppError(409, "Payment state changed. Refresh and try again");
+          }
           payment = {
             ...existingPayment,
+            status: "PENDING",
+            gateway: "SSLCOMMERZ",
+            gatewayTransactionId: transactionId,
+            gatewaySessionKey: null,
+            gatewayCheckoutUrl: null,
+            gatewayValidationId: undefined,
+            bankTransactionId: undefined,
+            cardType: undefined,
+            paidAt: null,
+            updatedAt: new Date(),
+          };
+        } else {
+          attemptId = randomUUID();
+          const prepared = await preparePaymentForRetry(
+            existingPayment._id,
+            existingPayment.updatedAt,
+            attemptId
+          );
+          if (!prepared) {
+            throw new AppError(409, "Payment state changed. Refresh and try again");
+          }
+          payment = {
+            ...existingPayment,
+            status: "PENDING",
+            gateway: "STRIPE",
             stripeAttemptId: attemptId,
+            stripeCheckoutSessionId: null,
+            stripePaymentIntentId: null,
+            paidAt: null,
             updatedAt: new Date(),
           };
         }
-      } else if (existingPayment.status === "FAILED") {
-        const attemptId = randomUUID();
-        const prepared = await preparePaymentForRetry(
-          existingPayment._id,
-          existingPayment.updatedAt,
-          attemptId
-        );
-
-        if (!prepared) {
-          throw new AppError(
-            409,
-            "Payment state changed. Refresh and try again"
-          );
-        }
-
-        payment = {
-          ...existingPayment,
-          status: "PENDING",
-          stripeAttemptId: attemptId,
-          stripeCheckoutSessionId: null,
-          stripePaymentIntentId: null,
-          paidAt: null,
-          updatedAt: new Date(),
-        };
-      } else {
-        throw new AppError(
-          409,
-          "A payment attempt is already in progress"
-        );
       }
     } else {
-      const now = new Date();
-      const attemptId = randomUUID();
+      attemptId = gateway === "STRIPE" ? randomUUID() : undefined;
+      transactionId = gateway === "SSLCOMMERZ"
+        ? `CS${Date.now()}${randomUUID().replace(/-/g, "").slice(0, 8)}`.slice(0, 30)
+        : undefined;
 
       try {
-        payment = await insertPayment({
+        payment = await createPaymentRecord({
           appointmentId,
           patientId,
           amount: amountInMinorUnits / 100,
-          currency: "bdt",
-          status: "PENDING",
-          stripeAttemptId: attemptId,
-          stripeCheckoutSessionId: null,
-          stripePaymentIntentId: null,
-          createdAt: now,
-          updatedAt: now,
-          paidAt: null,
+          gateway,
+          ...(transactionId ? { transactionId } : {}),
+          ...(attemptId ? { attemptId } : {}),
         });
       } catch (error) {
         if (isDuplicateKeyError(error)) {
-          throw new AppError(
-            409,
-            "A payment attempt already exists. Refresh and try again"
-          );
+          throw new AppError(409, "A payment attempt already exists. Refresh and try again");
         }
         throw error;
       }
-    }
-
-    const attemptId = payment.stripeAttemptId;
-
-    if (!attemptId) {
-      throw new AppError(500, "Payment attempt could not be initialized");
     }
 
     const appointmentPending = await updateAppointmentPaymentStatus(
@@ -192,52 +267,86 @@ export const createCheckoutSession = asyncHandler(
     );
 
     if (!appointmentPending) {
-      await markUnstartedPaymentAttemptFailed(
-        payment._id,
-        attemptId
-      );
-
-      throw new AppError(
-        409,
-        "Appointment state changed. Payment cannot be started"
-      );
+      if (gateway === "SSLCOMMERZ" && transactionId) {
+        await updateSslCommerzPaymentStatus(transactionId, { status: "FAILED" });
+      } else if (attemptId) {
+        await markUnstartedPaymentAttemptFailed(payment._id, attemptId);
+      }
+      throw new AppError(409, "Appointment state changed. Payment cannot be started");
     }
 
+    if (gateway === "SSLCOMMERZ") {
+      if (!transactionId) {
+        throw new AppError(500, "SSLCommerz transaction reference could not be initialized");
+      }
+
+      const session = await createSslCommerzSession({
+        amount: payment.amount,
+        transactionId,
+        paymentId: payment._id.toString(),
+        appointmentId: appointment._id.toString(),
+        patientId: patientId.toString(),
+        customerName: patient.name,
+        customerEmail: patient.email,
+        customerPhone: patient.phone!,
+        ...(patient.address ? { customerAddress: patient.address } : {}),
+        ...(patient.city ? { customerCity: patient.city } : {}),
+        ...(patient.postalCode ? { customerPostalCode: patient.postalCode } : {}),
+      });
+
+      const saved = await updateSslCommerzSession(
+        payment._id,
+        transactionId,
+        session.sessionKey,
+        session.checkoutUrl
+      );
+
+      if (!saved) {
+        throw new AppError(503, "SSLCommerz session was created but could not be saved");
+      }
+
+      sendResponse(res, 201, {
+        success: true,
+        message: "SSLCommerz checkout session created",
+        data: {
+          paymentId: payment._id.toString(),
+          gateway,
+          checkoutUrl: session.checkoutUrl,
+        },
+      });
+      return;
+    }
+
+    if (!attemptId) throw new AppError(500, "Stripe payment attempt could not be initialized");
+    const stripe = getStripeClient();
     let session: Stripe.Checkout.Session;
 
     try {
       session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
-          line_items: [
-            {
-              price_data: {
-                currency: "bdt",
-                product_data: {
-                  name: "Medora Doctor Consultation",
-                },
-                unit_amount: amountInMinorUnits,
-              },
-              quantity: 1,
+          line_items: [{
+            price_data: {
+              currency: "bdt",
+              product_data: { name: "CareSync specialist consultation" },
+              unit_amount: amountInMinorUnits,
             },
-          ],
+            quantity: 1,
+          }],
           client_reference_id: appointmentId.toString(),
           metadata: {
             paymentId: payment._id.toString(),
             appointmentId: appointmentId.toString(),
             patientId: req.currentUser.id,
-            attemptId: attemptId,
+            attemptId,
           },
           success_url: `${env.CLIENT_URL}/appointments/payment/success?session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${env.CLIENT_URL}/appointments/payment/cancel`,
         },
-        {
-          idempotencyKey: `medora-payment-${payment._id.toString()}-${attemptId}`,
-        }
+        { idempotencyKey: `caresync-payment-${payment._id.toString()}-${attemptId}` }
       );
     } catch (error) {
       console.error("Stripe checkout creation failed:", error);
-
       const statusCode =
         typeof error === "object" &&
         error !== null &&
@@ -246,48 +355,21 @@ export const createCheckoutSession = asyncHandler(
           ? error.statusCode
           : undefined;
 
-      // Definitive Stripe 4xx responses mean no usable session was created.
-      // A timeout/5xx is ambiguous, so keep the same attempt and idempotency key.
-      if (
-        statusCode !== undefined &&
-        statusCode >= 400 &&
-        statusCode < 500 &&
-        statusCode !== 429
-      ) {
+      if (statusCode !== undefined && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {
         await markUnstartedPaymentAttemptFailed(payment._id, attemptId);
         await updateAppointmentPaymentStatus(appointmentId, "FAILED");
       }
 
-      throw new AppError(
-        502,
-        "Payment provider is temporarily unavailable. Please retry"
-      );
+      throw new AppError(502, "Payment provider is temporarily unavailable. Please retry");
     }
 
-    if (!session.url) {
-      throw new AppError(
-        502,
-        "Stripe did not return a checkout URL"
-      );
-    }
+    if (!session.url) throw new AppError(502, "Stripe did not return a checkout URL");
 
-    const saved = await updatePaymentCheckoutSession(
-      payment._id,
-      attemptId,
-      session.id
-    );
-
+    const saved = await updatePaymentCheckoutSession(payment._id, attemptId, session.id);
     if (!saved) {
       const webhookSavedPayment = await findPaymentBySessionId(session.id);
-
-      if (
-        !webhookSavedPayment ||
-        !webhookSavedPayment._id.equals(payment._id)
-      ) {
-        throw new AppError(
-          503,
-          "Checkout was created but could not be saved. Retry using the same payment attempt"
-        );
+      if (!webhookSavedPayment || !webhookSavedPayment._id.equals(payment._id)) {
+        throw new AppError(503, "Checkout was created but could not be saved. Retry using the same payment attempt");
       }
     }
 
@@ -296,43 +378,163 @@ export const createCheckoutSession = asyncHandler(
       message: "Stripe checkout session created",
       data: {
         paymentId: payment._id.toString(),
+        gateway,
         checkoutUrl: session.url,
       },
     });
   }
 );
 
-export const getAppointmentPaymentStatus = asyncHandler(
-  async (req: Request, res: Response) => {
-    if (!req.currentUser) {
-      throw new AppError(401, "Authentication required");
+type SslNotificationBody = Record<string, unknown>;
+
+const bodyString = (body: SslNotificationBody, key: string): string | undefined => {
+  const value = body[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+};
+
+const processSslCommerzNotification = async (
+  body: SslNotificationBody
+): Promise<{ status: "SUCCEEDED" | "FAILED" | "PENDING"; appointmentId: string }> => {
+  const transactionId = bodyString(body, "tran_id");
+  if (!transactionId) throw new AppError(400, "SSLCommerz transaction reference is missing");
+
+  const payment = await findPaymentByGatewayTransactionId(transactionId);
+  if (!payment) throw new AppError(404, "SSLCommerz payment reference was not found");
+
+  const validationId = bodyString(body, "val_id");
+  let verified: SslCommerzValidationResponse | null = null;
+
+  if (validationId) {
+    verified = await validateSslCommerzTransaction(validationId);
+  } else {
+    const queried = await querySslCommerzTransaction(transactionId);
+    if (
+      queried &&
+      (queried.status === "VALID" || queried.status === "VALIDATED") &&
+      queried.val_id
+    ) {
+      verified = await validateSslCommerzTransaction(queried.val_id);
+    } else {
+      verified = queried;
+    }
+  }
+
+  if (!verified || verified.tran_id !== transactionId) {
+    return { status: "PENDING", appointmentId: payment.appointmentId.toString() };
+  }
+
+  const verifiedStatus = verified.status?.toUpperCase();
+
+  if (verifiedStatus === "VALID" || verifiedStatus === "VALIDATED") {
+    const receivedAmount = Number(verified.amount);
+    const receivedCurrency = verified.currency?.toUpperCase();
+    const expectedAmount = Number(payment.amount.toFixed(2));
+
+    if (
+      !Number.isFinite(receivedAmount) ||
+      Math.abs(receivedAmount - expectedAmount) > 0.009 ||
+      receivedCurrency !== "BDT" ||
+      (verified.store_id && verified.store_id !== env.SSLCOMMERZ_STORE_ID)
+    ) {
+      console.error("SSLCommerz payment validation mismatch", {
+        transactionId,
+        expectedAmount,
+        receivedAmount: verified.amount,
+        receivedCurrency,
+      });
+      return { status: "PENDING", appointmentId: payment.appointmentId.toString() };
     }
 
-    const appointmentId = getRouteParam(req.params.appointmentId);
+    const riskLevel = Number(verified.risk_level ?? 0);
+    if (riskLevel === 1) {
+      await saveSslCommerzRiskLevel(transactionId, riskLevel);
+      return { status: "PENDING", appointmentId: payment.appointmentId.toString() };
+    }
 
+    await updateSslCommerzPaymentStatus(transactionId, {
+      status: "SUCCEEDED",
+      ...(verified.val_id ? { validationId: verified.val_id } : {}),
+      ...(verified.bank_tran_id ? { bankTransactionId: verified.bank_tran_id } : {}),
+      ...(verified.card_type ? { cardType: verified.card_type } : {}),
+      riskLevel,
+    });
+
+    const latest = await findPaymentByGatewayTransactionId(transactionId);
+    if (latest?.status === "SUCCEEDED") {
+      const appointmentUpdated = await updateAppointmentPaymentStatus(
+        latest.appointmentId,
+        "PAID"
+      );
+      if (!appointmentUpdated) {
+        console.error("SSLCommerz captured payment could not update appointment state", {
+          paymentId: latest._id.toString(),
+          appointmentId: latest.appointmentId.toString(),
+        });
+      }
+      return { status: "SUCCEEDED", appointmentId: latest.appointmentId.toString() };
+    }
+  }
+
+  if (["FAILED", "CANCELLED", "EXPIRED", "UNATTEMPTED"].includes(verifiedStatus ?? "")) {
+    await updateSslCommerzPaymentStatus(transactionId, { status: "FAILED" });
+    await updateAppointmentPaymentStatus(payment.appointmentId, "FAILED");
+    return { status: "FAILED", appointmentId: payment.appointmentId.toString() };
+  }
+
+  return { status: "PENDING", appointmentId: payment.appointmentId.toString() };
+};
+
+const paymentReturnUrl = (status: string, appointmentId?: string): string => {
+  const url = new URL(`/appointments/payment/${status}`, env.CLIENT_URL);
+  if (appointmentId) url.searchParams.set("appointmentId", appointmentId);
+  return url.toString();
+};
+
+export const handleSslCommerzReturn = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const result = await processSslCommerzNotification(req.body as SslNotificationBody);
+    const status = result.status === "SUCCEEDED"
+      ? "success"
+      : result.status === "FAILED"
+        ? (req.path.endsWith("/cancel") ? "cancel" : "fail")
+        : "pending";
+    res.redirect(303, paymentReturnUrl(status, result.appointmentId));
+  } catch (error) {
+    console.error("SSLCommerz return callback failed:", error);
+    res.redirect(303, paymentReturnUrl("pending"));
+  }
+});
+
+export const handleSslCommerzIpn = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await processSslCommerzNotification(req.body as SslNotificationBody);
+    res.status(200).json({ received: true, paymentStatus: result.status });
+  } catch (error) {
+    console.error("SSLCommerz IPN processing failed:", error);
+    res.status(500).json({ received: false });
+  }
+};
+
+export const getAppointmentPaymentStatus = asyncHandler(
+  async (req: Request, res: Response) => {
+    if (!req.currentUser) throw new AppError(401, "Authentication required");
+
+    const appointmentId = getRouteParam(req.params.appointmentId);
     if (!appointmentId || !ObjectId.isValid(appointmentId)) {
       throw new AppError(400, "Invalid appointment ID");
     }
 
     const appointmentObjectId = new ObjectId(appointmentId);
     const appointment = await findAppointmentById(appointmentObjectId);
-
-    if (!appointment) {
-      throw new AppError(404, "Appointment not found");
-    }
-
+    if (!appointment) throw new AppError(404, "Appointment not found");
     if (!appointment.patientId.equals(new ObjectId(req.currentUser.id))) {
       throw new AppError(403, "You cannot view this payment");
     }
 
     const payment = await findPaymentByAppointmentId(appointmentObjectId);
     const paymentStatus = payment
-      ? payment.status === "SUCCEEDED"
-        ? "PAID"
-        : payment.status
-      : appointment.paymentStatus === "NOT_INTEGRATED"
-        ? "NOT_STARTED"
-        : appointment.paymentStatus;
+      ? payment.status === "SUCCEEDED" ? "PAID" : payment.status
+      : appointment.paymentStatus === "NOT_INTEGRATED" ? "NOT_STARTED" : appointment.paymentStatus;
 
     sendResponse(res, 200, {
       success: true,
@@ -340,19 +542,87 @@ export const getAppointmentPaymentStatus = asyncHandler(
       data: {
         appointmentId: appointment._id.toString(),
         paymentStatus,
-        payment: payment
-          ? {
-              paymentId: payment._id.toString(),
-              amount: payment.amount,
-              currency: payment.currency,
-              paidAt: payment.paidAt,
-              createdAt: payment.createdAt,
-            }
-          : null,
+        payment: payment ? {
+          paymentId: payment._id.toString(),
+          gateway: payment.gateway ?? "STRIPE",
+          amount: payment.amount,
+          currency: payment.currency,
+          paidAt: payment.paidAt,
+          createdAt: payment.createdAt,
+        } : null,
       },
     });
   }
 );
+
+export const getMyPaymentHistory = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.currentUser) throw new AppError(401, "Authentication required");
+  const pagination = parsePagination(req, { defaultLimit: 20, maxLimit: 100 });
+  const patientId = new ObjectId(req.currentUser.id);
+  const [payments, total] = await Promise.all([
+    listPaymentsForPatient(patientId, pagination),
+    countPaymentsForPatient(patientId),
+  ]);
+
+  sendResponse(res, 200, {
+    success: true,
+    message: "Payment history retrieved",
+    data: payments.map((payment) => ({
+      id: payment._id.toString(),
+      appointmentId: payment.appointmentId.toString(),
+      gateway: payment.gateway ?? "STRIPE",
+      transactionId: payment.gatewayTransactionId ?? payment.stripeCheckoutSessionId,
+      amount: payment.amount,
+      currency: payment.currency.toUpperCase(),
+      status: payment.status === "SUCCEEDED" ? "PAID" : payment.status,
+      createdAt: payment.createdAt,
+      paidAt: payment.paidAt,
+    })),
+    meta: {
+      page: pagination.page,
+      limit: pagination.limit,
+      total,
+      pages: Math.ceil(total / pagination.limit),
+    },
+  });
+});
+
+export const getAdminPaymentHistory = asyncHandler(async (req: Request, res: Response) => {
+  const pagination = parsePagination(req, { defaultLimit: 20, maxLimit: 100 });
+  const status = typeof req.query.status === "string" ? req.query.status : undefined;
+  if (status && !["PENDING", "SUCCEEDED", "FAILED"].includes(status)) {
+    throw new AppError(400, "Invalid payment status");
+  }
+
+  const [payments, total] = await Promise.all([
+    listPaymentsForAdmin(pagination, status as PaymentStatus | undefined),
+    countPaymentsForAdmin(status as PaymentStatus | undefined),
+  ]);
+
+  sendResponse(res, 200, {
+    success: true,
+    message: "Payment transactions retrieved",
+    data: payments.map((payment) => ({
+      id: payment._id.toString(),
+      appointmentId: payment.appointmentId.toString(),
+      patientId: payment.patientId.toString(),
+      gateway: payment.gateway ?? "STRIPE",
+      transactionId: payment.gatewayTransactionId ?? payment.stripeCheckoutSessionId,
+      amount: payment.amount,
+      currency: payment.currency.toUpperCase(),
+      status: payment.status,
+      riskLevel: payment.riskLevel ?? 0,
+      createdAt: payment.createdAt,
+      paidAt: payment.paidAt,
+    })),
+    meta: {
+      page: pagination.page,
+      limit: pagination.limit,
+      total,
+      pages: Math.ceil(total / pagination.limit),
+    },
+  });
+});
 
 export const handleStripeWebhook = async (
   req: Request,
