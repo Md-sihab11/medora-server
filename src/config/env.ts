@@ -28,8 +28,13 @@ const envSchema = z
     JWT_EXPIRES_IN: z.string().trim().min(1).default("7d"),
 
     CLIENT_URL: z.string().url(),
+    API_BASE_URL: z.string().url().default("http://localhost:5000"),
 
     GOOGLE_API_KEY: optionalSecret,
+    GOOGLE_CLIENT_ID: optionalSecret,
+    SSLCOMMERZ_STORE_ID: optionalSecret,
+    SSLCOMMERZ_STORE_PASSWORD: optionalSecret,
+    SSLCOMMERZ_IS_LIVE: z.string().optional().default("false").transform((value) => value.toLowerCase() === "true"),
 
     ADMIN_NAME: z.string().trim().optional(),
 
@@ -56,6 +61,18 @@ const envSchema = z
       data.STRIPE_SECRET_KEY || data.STRIPE_WEBHOOK_SECRET
     );
 
+    const sslConfigured = Boolean(
+      data.SSLCOMMERZ_STORE_ID || data.SSLCOMMERZ_STORE_PASSWORD
+    );
+
+    if (sslConfigured && (!data.SSLCOMMERZ_STORE_ID || !data.SSLCOMMERZ_STORE_PASSWORD)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SSLCOMMERZ_STORE_PASSWORD"],
+        message: "Both SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWORD are required",
+      });
+    }
+
     if (stripeConfigured) {
       if (!data.STRIPE_SECRET_KEY) {
         ctx.addIssue({
@@ -72,6 +89,17 @@ const envSchema = z
           message: "STRIPE_WEBHOOK_SECRET is required when Stripe is enabled",
         });
       }
+    }
+
+    if (
+      data.NODE_ENV === "production" &&
+      new URL(data.API_BASE_URL).protocol !== "https:"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["API_BASE_URL"],
+        message: "API_BASE_URL must use HTTPS in production",
+      });
     }
 
     if (
