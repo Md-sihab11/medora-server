@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+
 import { authenticate } from "../../middleware/authenticate.js";
 import { authorize } from "../../middleware/authorize.js";
 import { validateBody } from "../../middleware/validate.js";
@@ -15,6 +16,12 @@ import {
   getAdminPaymentById,
 } from "./admin-payment.controller.js";
 
+import {
+  listAllSupportTickets,
+  adminUpdateSupportTicket,
+} from "../support/support.controller.js";
+
+import { updateSupportTicketSchema } from "../support/support.schemas.js";
 import { updateUserStatusSchema } from "./admin.schemas.js";
 
 const router = Router();
@@ -26,6 +33,14 @@ router.get("/appointments", listAppointments);
 
 router.get("/payments", listAdminPayments);
 router.get("/payments/:id", getAdminPaymentById);
+
+router.get("/support/tickets", listAllSupportTickets);
+
+router.patch(
+  "/support/tickets/:id",
+  validateBody(updateSupportTicketSchema),
+  adminUpdateSupportTicket
+);
 
 router.patch(
   "/users/:id/status",
