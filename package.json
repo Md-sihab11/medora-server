@@ -6,7 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "tsx --test tests/unit/domain-schemas.test.ts tests/unit/security.test.ts tests/integration/api.integration.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/unit/domain-schemas.test.ts tests/unit/security.test.ts tests/integration/api.integration.test.ts tests/integration/auth-doctor.integration.test.ts tests/integration/booking.integration.test.ts tests/integration/records.integration.test.ts",
     "admin:seed": "tsx scripts/seed-admin.ts"
   },
   "keywords": [],
