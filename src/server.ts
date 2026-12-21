@@ -11,6 +11,7 @@ import { ensureAppointmentIndexes } from "./modules/appointments/index.js";
 import { ensurePrescriptionIndexes } from "./modules/prescriptions/index.js";
 import { ensureReviewIndexes } from "./modules/reviews/index.js";
 import { ensurePaymentIndexes } from "./modules/payments/index.js";
+import { ensureSupportIndexes } from "./modules/support/index.js";
 
 const startServer = async (): Promise<void> => {
     try {
@@ -24,13 +25,14 @@ const startServer = async (): Promise<void> => {
         await ensurePaymentIndexes();
         await ensurePrescriptionIndexes();
         await ensureReviewIndexes();
+        await ensureSupportIndexes();
 
         const server = app.listen(env.PORT, () => {
-            console.log(`Medora API running on port ${env.PORT}`);
+            console.log(`CareSync API running on port ${env.PORT}`);
         });
 
         const shutdown = async () => {
-            console.log("Shutting down Medora API...");
+            console.log("Shutting down CareSync API...");
 
             server.close(async () => {
                 await closeDatabase();
