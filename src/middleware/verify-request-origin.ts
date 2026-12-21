@@ -4,7 +4,13 @@ import { env } from "../config/env.js";
 
 const allowedOrigin = new URL(env.CLIENT_URL).origin;
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const stripeWebhookPath = "/api/payments/webhook";
+const trustedGatewayPaths = new Set([
+  "/api/payments/webhook",
+  "/api/payments/sslcommerz/success",
+  "/api/payments/sslcommerz/fail",
+  "/api/payments/sslcommerz/cancel",
+  "/api/payments/sslcommerz/ipn",
+]);
 
 export const verifyRequestOrigin = (
   req: Request,
@@ -17,7 +23,7 @@ export const verifyRequestOrigin = (
   }
 
   // Stripe server-to-server callbacks are authenticated by their signature.
-  if (req.path === stripeWebhookPath || req.originalUrl.split("?")[0] === stripeWebhookPath) {
+  if (trustedGatewayPaths.has(req.path) || trustedGatewayPaths.has(req.originalUrl.split("?")[0] ?? "")) {
     next();
     return;
   }
