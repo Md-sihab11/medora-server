@@ -4,6 +4,8 @@ import { env } from "./env.js";
 const client = new MongoClient(env.MONGODB_URI, {
   connectTimeoutMS: 10_000,
   serverSelectionTimeoutMS: 10_000,
+  maxPoolSize: 30,
+  minPoolSize: 0,
 });
 
 let database: Db | undefined;
@@ -21,11 +23,12 @@ export const getDatabase = (): Db => {
   if (!database) {
     throw new Error("Database is not connected");
   }
-
   return database;
 };
 
+export const getMongoClient = (): MongoClient => client;
+
 export const closeDatabase = async (): Promise<void> => {
-  await client.close();
   database = undefined;
+  await client.close();
 };
