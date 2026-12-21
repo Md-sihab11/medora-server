@@ -21,6 +21,7 @@ import { aiRoutes } from "./modules/ai/index.js";
 import { adminRoutes } from "./modules/admin/index.js";
 import { analyticsRoutes } from "./modules/analytics/index.js";
 import { paymentRoutes } from "./modules/payments/index.js";
+import { supportRoutes } from "./modules/support/index.js";
 
 const app = express();
 
@@ -70,11 +71,12 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/support/tickets", supportRoutes);
 
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "Welcome to Medora API",
+    message: "Welcome to CareSync API",
   });
 });
 
