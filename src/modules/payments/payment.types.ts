@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 
 export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED";
+export type PaymentGateway = "SSLCOMMERZ" | "STRIPE";
 
 export interface PaymentDocument {
   _id: ObjectId;
@@ -9,6 +10,12 @@ export interface PaymentDocument {
   amount: number;
   currency: "bdt";
   status: PaymentStatus;
+  gateway?: PaymentGateway;
+  gatewayTransactionId?: string;
+  gatewaySessionKey?: string;
+  gatewayValidationId?: string;
+  bankTransactionId?: string;
+  cardType?: string;
   stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
   stripePaymentIntentId: string | null;
