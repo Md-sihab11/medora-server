@@ -100,12 +100,18 @@ export const updateAppointmentStatus = async (
           status: "BOOKED",
           paymentStatus: { $in: ["NOT_INTEGRATED", "FAILED"] },
         }
-      : status === "COMPLETED"
+      : status === "IN_PROGRESS"
         ? {
             _id: id,
             status: "BOOKED",
             paymentStatus: { $ne: "PENDING" },
           }
+        : status === "COMPLETED"
+          ? {
+              _id: id,
+              status: "IN_PROGRESS",
+              paymentStatus: { $ne: "PENDING" },
+            }
         : { _id: id, status: "BOOKED" };
 
   const result = await collection().updateOne(
