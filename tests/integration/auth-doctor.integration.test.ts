@@ -92,8 +92,21 @@ test("registration, roles and doctor approval workflow", { timeout: 120000 }, as
     assert.equal(pending.data.meta.total, 1);
     assert.equal(pending.data.data[0].licenseNumber, "LICENSE-001");
 
+    const rejected = await call(`/api/admin/doctors/${doctorId}/review`, "PATCH", admin, {
+      status: "REJECTED", note: "Please provide an updated license.",
+    });
+    assert.equal(rejected.response.status, 200);
+    assert.equal(rejected.data.data.verificationStatus, "REJECTED");
+
+    const resubmitted = await call("/api/doctors/apply", "POST", applicant, {
+      ...application,
+      licenseNumber: "LICENSE-002",
+    });
+    assert.equal(resubmitted.response.status, 201);
+    assert.equal(resubmitted.data.data.verificationStatus, "PENDING_REVIEW");
+
     const approved = await call(`/api/admin/doctors/${doctorId}/review`, "PATCH", admin, {
-      status: "APPROVED", note: "Reviewed",
+      status: "APPROVED", note: "Updated license reviewed.",
     });
     assert.equal(approved.response.status, 200);
 
