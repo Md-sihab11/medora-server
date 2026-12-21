@@ -6,7 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "tsx --test tests/unit/domain-schemas.test.ts",
+    "test": "tsx --test tests/unit/domain-schemas.test.ts tests/unit/security.test.ts tests/integration/api.integration.test.ts",
     "admin:seed": "tsx scripts/seed-admin.ts"
   },
   "keywords": [],
@@ -34,6 +34,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "mongodb-memory-server": "^12.1.0"
   }
 }
