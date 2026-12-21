@@ -22,6 +22,7 @@ import { adminRoutes } from "./modules/admin/index.js";
 import { analyticsRoutes } from "./modules/analytics/index.js";
 import { paymentRoutes, adminPaymentRoutes } from "./modules/payments/payment.routes.js";
 import { supportRoutes } from "./modules/support/index.js";
+import { medicalRecordRoutes } from "./modules/medical-records/index.js";
 
 const app = express();
 
@@ -73,6 +74,7 @@ app.use("/api/admin/payments", adminPaymentRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/support/tickets", supportRoutes);
+app.use("/api/medical-records", medicalRecordRoutes);
 
 app.get("/", (_req, res) => {
   res.status(200).json({
