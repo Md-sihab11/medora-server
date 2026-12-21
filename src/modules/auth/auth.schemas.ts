@@ -4,6 +4,8 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must contain at least 2 characters").max(80),
   email: z.string().trim().email("Enter a valid email address").max(254),
   password: z.string().min(8, "Password must contain at least 8 characters").max(128),
+  requestedRole: z.enum(["PATIENT", "DOCTOR"]).default("PATIENT"),
+  phone: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a valid phone number").optional(),
 }).strict();
 
 export const loginSchema = z.object({
