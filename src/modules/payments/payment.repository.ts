@@ -100,6 +100,10 @@ export const preparePaymentForRetry = async (
     {
       $set: {
         status: "PENDING",
+        gateway: "STRIPE",
+        gatewayTransactionId: null,
+        gatewaySessionKey: null,
+        gatewayCheckoutUrl: null,
         stripeAttemptId: attemptId,
         stripeCheckoutSessionId: null,
         stripePaymentIntentId: null,
