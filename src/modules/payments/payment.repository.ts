@@ -332,3 +332,19 @@ export const listPaymentsForAdmin = (
 
 export const countPaymentsForAdmin = (status?: PaymentStatus): Promise<number> =>
   collection().countDocuments(status ? { status } : {});
+
+
+export const saveSslCommerzRiskLevel = async (
+  transactionId: string,
+  riskLevel: number
+): Promise<boolean> => {
+  const result = await collection().updateOne(
+    {
+      gateway: "SSLCOMMERZ",
+      gatewayTransactionId: transactionId,
+      status: "PENDING",
+    },
+    { $set: { riskLevel, updatedAt: new Date() } }
+  );
+  return result.matchedCount === 1;
+};
