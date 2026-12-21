@@ -87,8 +87,8 @@ export const applyAsDoctor = async (
     return resubmitted;
   }
 
-  if (user.role !== "PATIENT") {
-    throw new AppError(403, "Only patient accounts can submit a first doctor application");
+  if (user.role !== "PATIENT" && user.role !== "DOCTOR") {
+    throw new AppError(403, "Only patient or doctor accounts can submit a doctor application");
   }
 
   let doctor: DoctorDocument;
@@ -116,14 +116,16 @@ export const applyAsDoctor = async (
     throw error;
   }
 
-  const promotion = await getUsersCollection().updateOne(
-    { _id: userObjectId, role: "PATIENT" },
-    { $set: { role: "DOCTOR", updatedAt: now } }
-  );
+  if (user.role === "PATIENT") {
+    const promotion = await getUsersCollection().updateOne(
+      { _id: userObjectId, role: "PATIENT" },
+      { $set: { role: "DOCTOR", updatedAt: now } }
+    );
 
-  if (promotion.matchedCount === 0) {
-    await getDoctorsCollection().deleteOne({ _id: doctor._id });
-    throw new AppError(409, "Account changed while submitting the doctor application");
+    if (promotion.matchedCount === 0) {
+      await getDoctorsCollection().deleteOne({ _id: doctor._id });
+      throw new AppError(409, "Account changed while submitting the doctor application");
+    }
   }
 
   return doctor;
