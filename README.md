@@ -1,63 +1,229 @@
+
 # Medora Backend
 
 Medora is a modular-monolith healthcare and telemedicine API built with Express 5, TypeScript, and the MongoDB Native Driver.
 
-## Stack
+## Technology Stack
 
-- Node.js, Express 5, TypeScript (NodeNext / ESM)
-- MongoDB Native Driver and Zod validation
-- JWT authentication in HttpOnly cookies with bcryptjs password hashing
-- Stripe-hosted Checkout (optional runtime configuration)
-- Google GenAI for optional symptom-to-specialty navigation, with a rule-based fallback
+- Node.js and Express 5
+- TypeScript with NodeNext / ESM
+- MongoDB Native Driver
+- Zod request validation
+- JWT authentication using HttpOnly cookies
+- bcryptjs password hashing
+- Stripe-hosted Checkout
+- Google GenAI for optional AI-assisted symptom navigation
 
-## Local setup
+## Local Development Setup
 
-1. Install dependencies with `npm install`.
-2. Copy `.env.example` to `.env`.
-3. Configure `MONGODB_URI`, `DB_NAME`, `JWT_SECRET`, and `CLIENT_URL`.
-4. Start the API with `npm run dev`.
-5. Run `npm run build` and `npm test` before committing.
+### Requirements
 
-To create the first Admin account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run `npm run admin:seed`. The seed command refuses to overwrite an existing email.
+- Node.js
+- MongoDB database
+- npm
 
-## Environment
+### Installation
 
-Required:
-- `MONGODB_URI`
-- `DB_NAME`
-- `JWT_SECRET` (at least 32 characters)
-- `CLIENT_URL`
+```bash
+npm install
+```
 
-Optional:
-- `GOOGLE_API_KEY`: enables Gemini-backed specialty navigation. Without it, the API uses a conservative rule-based fallback.
-- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`: enable Stripe Checkout. Configure both together. If both are empty, the rest of the API remains available and payment checkout responds with HTTP 503.
-- `STRIPE_PUBLISHABLE_KEY`: optional; hosted Checkout does not require it.
+Create your environment file:
 
-Use HTTPS for `CLIENT_URL` in production. Never commit real environment files or payment keys.
+```bash
+cp .env.example .env
+```
 
-## Implemented modules
+Configure the required environment variables.
 
-- Patient registration, login/logout, current-user and profile management
-- Departments and clinics
-- Doctor applications, Admin verification, public search and filters
-- Doctor availability slot management
-- Appointment booking, patient cancellation and doctor status workflow
-- Stripe Checkout session creation, signed webhook processing and payment status lookup
-- Prescriptions and appointment-verified reviews
-- AI-assisted symptom navigation (not diagnosis or treatment)
-- Admin user moderation, appointment listing and operator analytics
+Start the development server:
 
-See [API Reference](docs/API_REFERENCE.md), [Payment Flow](docs/PAYMENT_FLOW.md), and [Implementation Status](docs/IMPLEMENTATION_STATUS.md).
+```bash
+npm run dev
+```
 
-## Health check
+Build the project:
 
-- `GET /health`: checks API process and MongoDB connectivity.
-- `GET /`: basic API welcome response.
+```bash
+npm run build
+```
 
-## Scope and limitations
+Run unit tests:
 
-Email verification, password reset, refresh-token rotation, Google OAuth, doctor resubmission after rejection, refunds, doctor payouts and net revenue accounting are not implemented. Slot-overlap validation is application-level and still needs multi-instance concurrency testing.
+```bash
+npm test
+```
 
-AI triage provides navigation guidance only. It is not medical advice, does not diagnose or prescribe, and must not replace professional evaluation or emergency services.
+## Environment Variables
 
-Build/schema CI does not replace MongoDB-backed integration tests, live payment-provider verification, privacy review, or deployment verification.
+### Required
+
+| Variable | Description |
+|---|---|
+| `NODE_ENV` | Application environment |
+| `PORT` | API server port |
+| `MONGODB_URI` | MongoDB connection URI |
+| `DB_NAME` | MongoDB database name |
+| `JWT_SECRET` | JWT signing secret, minimum 32 characters |
+| `JWT_EXPIRES_IN` | JWT expiration |
+| `CLIENT_URL` | Frontend origin |
+
+### Optional
+
+| Variable | Description |
+|---|---|
+| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |
+| `STRIPE_SECRET_KEY` | Stripe secret API key |
+| `STRIPE_PUBLISHABLE_KEY` | Optional Stripe publishable key |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `ADMIN_NAME` | Initial Admin name |
+| `ADMIN_EMAIL` | Initial Admin email |
+| `ADMIN_PASSWORD` | Initial Admin password |
+
+Stripe Checkout requires both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+
+Never commit `.env` or production credentials.
+
+## Admin Account Setup
+
+Configure the Admin environment variables and run:
+
+```bash
+npm run admin:seed
+```
+
+The seed command creates the initial Admin account and refuses to overwrite an existing email.
+
+## Implemented Modules
+
+### Authentication and User Management
+
+- Patient registration and login
+- Logout and current-user retrieval
+- JWT authentication using HttpOnly cookies
+- Role-based authorization
+- Profile retrieval and updates
+
+### Departments and Clinics
+
+- Department management
+- Clinic management
+- Active department and clinic discovery
+
+### Doctor Management
+
+- Doctor applications
+- Admin approval and rejection
+- Doctor profile management
+- Public doctor search
+- Department and clinic filters
+- City, consultation fee and experience filters
+- Sorting and pagination
+
+### Availability and Appointments
+
+- Doctor availability management
+- Slot creation, update and deletion
+- Slot-overlap protection
+- Appointment booking
+- Appointment status management
+- Availability concurrency protection
+
+### Payments
+
+- Stripe Checkout
+- Payment attempt management
+- Webhook signature verification
+- Payment status tracking
+- Admin payment listing and details
+- Payment-related analytics
+
+### Prescriptions and Reviews
+
+- Doctor prescription creation
+- Patient prescription retrieval
+- Appointment-based review validation
+- Doctor rating aggregation
+
+### AI Features
+
+- Symptom-based specialty navigation
+- Emergency keyword handling
+- AI-assisted doctor matching
+- Rule-based fallback when Gemini is unavailable
+
+AI features provide navigation assistance only. They do not diagnose conditions or prescribe treatment.
+
+### Support System
+
+- Patient and doctor support ticket creation
+- Personal support ticket listing
+- Admin ticket management
+- Ticket status updates and replies
+
+### Admin and Analytics
+
+- User management
+- Appointment listing
+- Payment management
+- Support ticket management
+- Operator analytics
+- Date-range reporting
+
+## API Documentation
+
+- [API Reference](docs/API_REFERENCE.md)
+- [Documentation Index](docs/README.md)
+- [Payment Flow](docs/PAYMENT_FLOW.md)
+- [Implementation Status](docs/IMPLEMENTATION_STATUS.md)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Database Design](docs/DATABASE_DESIGN.md)
+- [Authentication](docs/AUTHENTICATION.md)
+- [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
+
+## Health Check
+
+```http
+GET /health
+```
+
+Checks API availability and MongoDB connectivity.
+
+## Security
+
+- HttpOnly authentication cookies
+- Role-based access control
+- Server-side ownership validation
+- Zod request validation
+- Helmet security headers
+- CORS configuration
+- Request-origin verification
+- Bounded JSON request bodies
+- Signed Stripe webhook verification
+
+## Known Limitations
+
+- Email verification
+- Password reset
+- Refresh-token rotation
+- Google OAuth
+- Doctor resubmission after rejection
+- Refund processing
+- Doctor payouts
+- Net revenue accounting
+- Geospatial distance-based doctor search
+
+MongoDB-backed integration tests, production payment verification and deployment verification remain separate from schema unit tests.
+
+## Development Workflow
+
+Before finalizing changes:
+
+```bash
+npm test
+npm run build
+```
+
+Then perform API integration checks, database verification and payment-provider test-mode verification.
+
+Do not consider the application production-ready solely because the TypeScript build and schema tests pass.

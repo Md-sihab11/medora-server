@@ -1,74 +1,72 @@
 # System Architecture
 
 **Project:** Medora Healthcare Platform  
-**Architecture style:** Modular Monolith  
-**Backend:** Express.js 5 + TypeScript + MongoDB Native Driver  
-**Status:** Modular monolith implemented; integration and production verification remain pending  
-**Last updated:** 2026-12-18
+**Architecture:** Modular Monolith  
+**Backend:** Express.js 5, TypeScript, MongoDB Native Driver  
+**Status:** Core backend modules implemented; final integration and production verification pending  
+**Last updated:** 2026-12-21
 
 ## 1. Architecture Overview
 
-Medora uses a Modular Monolith for the backend. The API is one deployable Express application, organized into feature modules with clear responsibilities. Modules share the same MongoDB database but should not mix unrelated business rules.
+Medora is built as a Modular Monolith. A single Express application exposes the backend API, while feature modules separate routes, controllers, repositories, validation schemas and domain types.
 
-The backend is developed separately from the planned Next.js frontend.
+The backend and planned Next.js frontend are deployed and maintained separately.
 
-### Current technology
+### Technology Stack
 
 | Concern | Technology |
 |---|---|
 | Runtime | Node.js |
 | Language | TypeScript |
-| HTTP server | Express.js 5 |
+| HTTP framework | Express.js 5 |
 | Database | MongoDB Atlas |
 | Database access | MongoDB Native Driver |
-| Input validation | Zod |
+| Validation | Zod |
 | Password hashing | bcryptjs |
-| JWT | jsonwebtoken |
+| Authentication | JWT with HttpOnly cookies |
 | Security headers | Helmet |
 | Cross-origin requests | cors |
 | Cookie parsing | cookie-parser |
-| AI provider SDK | Google GenAI SDK (optional, with rule-based fallback) |
-| Payment SDK | Stripe SDK (optional hosted Checkout integration) |
+| AI integration | Google GenAI SDK, optional |
+| Payment integration | Stripe Checkout, optional |
 
-## 2. Current Backend Foundation
+## 2. Application Foundation
 
-The repository currently contains these implemented foundation files:
+| File | Responsibility |
+|---|---|
+| `src/app.ts` | Express middleware, route mounting and error handling |
+| `src/server.ts` | Database connection, index initialization and HTTP server lifecycle |
+| `src/config/env.ts` | Environment variable validation |
+| `src/config/database.ts` | MongoDB client and database connection |
+| `src/middleware/authenticate.ts` | JWT verification and current-user loading |
+| `src/middleware/authorize.ts` | Role-based access control |
+| `src/middleware/error-handler.ts` | Centralized error handling |
+| `src/middleware/not-found.ts` | Unknown-route handling |
+| `src/lib/api-response.ts` | Standard API response utility |
+| `src/lib/async-handler.ts` | Async route error forwarding |
 
-- `src/app.ts`: configures Express, Helmet, CORS, request parsers, cookie-parser, root route and terminal middleware.
-- `src/server.ts`: connects to MongoDB before listening for HTTP requests and closes the server/database on shutdown.
-- `src/config/env.ts`: loads and validates environment variables with Zod.
-- `src/config/database.ts`: creates the MongoDB client, selects the database and pings it.
-- `src/middleware/error-handler.ts`: global error handling.
-- `src/middleware/not-found.ts`: not-found handling.
-- `src/lib/api-response.ts`: shared response utility.
-- `src/lib/async-handler.ts`: asynchronous handler utility.
-- `src/application/errors/app-error.ts`: application error class.
+`GET /health` checks API availability and MongoDB connectivity.
 
-Feature API modules are mounted under `/api`; `GET /health` checks MongoDB connectivity.
-
-## 3. Current Module Boundaries
-
-The following modules currently exist in `src/modules`: 
+## 3. Feature Modules
 
 | Module | Responsibility |
 |---|---|
-| `auth` | Registration, login, logout, current-user session/JWT handling. |
-| `users` | User profile and account management. |
-| `doctors` | Doctor profiles, applications and verification lifecycle. |
-| `departments` | Medical department/specialty data. |
-| `clinics` | Clinic and location management. |
-| `availability` | Doctor availability and time slots. |
-| `appointments` | Booking and appointment lifecycle. |
-| `payments` | Stripe Checkout, signed webhook processing and payment status. |
-| `prescriptions` | Prescriptions and consultation notes. |
-| `reviews` | Patient reviews and doctor ratings. |
-| `ai-assistant` | AI-guided triage and specialist/department suggestions. |
-| `admin` | Administrative operations and verification controls. |
-| `analytics` | Aggregated platform/operator analytics. |
+| `auth` | Registration, login, logout and current-user authentication |
+| `users` | User profile and account management |
+| `doctors` | Doctor applications, profiles and approval lifecycle |
+| `departments` | Medical departments and specialties |
+| `clinics` | Clinic information and management |
+| `availability` | Doctor time slots and overlap prevention |
+| `appointments` | Slot booking and appointment lifecycle |
+| `payments` | Stripe Checkout, payment attempts and webhook processing |
+| `prescriptions` | Prescription creation and patient retrieval |
+| `reviews` | Patient reviews and doctor rating aggregation |
+| `ai-assistant` | AI triage and doctor matching |
+| `admin` | User moderation, doctor review and payment management |
+| `analytics` | Operator analytics and payment summaries |
+| `support` | Patient/doctor support tickets and admin responses |
 
-Each feature module should keep its route/controller/service/data-access responsibilities cohesive. Avoid creating an elaborate abstraction for simple operations; add layers where they provide a clear boundary or testable business rule.
-
-## 4. Request Flow
+## 4. Request Lifecycle
 
 ### Public request
 
@@ -76,118 +74,116 @@ Each feature module should keep its route/controller/service/data-access respons
 Client
   |
   v
-Express app
+Express application
   |
   v
-Route
-  |
-  v
-Zod validation
+Route and input validation
   |
   v
 Controller
   |
   v
-Application service
-  |
-  v
-MongoDB Native Driver
+Repository / MongoDB
   |
   v
 Standard API response
 ```
 
-### Protected request
+### Authenticated request
 
 ```text
-Client (HttpOnly JWT cookie)
+Browser
+  |
+  | HttpOnly JWT cookie
+  v
+Express application
   |
   v
-Express app / cookie-parser
+Authentication middleware
+  | Verify JWT and load active user
+  v
+Authorization middleware
+  | Check permitted role
+  v
+Controller
+  | Validate ownership and business rules
+  v
+Repository
   |
-  v
-Route
-  |
-  v
-authenticate middleware
-  |  verify JWT and load current active user
-  v
-authorize middleware
-  |  check allowed role
-  v
-Controller / service
-  |  check record ownership and business rules
   v
 MongoDB
 ```
 
-Authentication and authorization are separate. A valid token proves identity; it does not automatically grant access to every resource.
+Authentication establishes identity. Authorization and ownership checks determine whether the user can access a particular operation or record.
 
-## 5. Phase 05 Authentication Boundaries
+## 5. Important Business Boundaries
 
-### Auth module
+- Public registration creates a Patient account. Clients cannot assign trusted roles.
+- Doctor-only operations require an approved doctor profile.
+- Admin accounts are provisioned through a controlled seed process.
+- Appointment booking uses a server-controlled availability slot.
+- Payment amounts are calculated from server-side appointment data.
+- Only a verified Stripe webhook can confirm successful payment.
+- AI triage and doctor matching are advisory and do not provide a medical diagnosis.
+- Support tickets are scoped to their submitting user; administrative operations require Admin authorization.
+- Medical records and prescriptions require explicit ownership and relationship checks.
 
-Owns:
-- Patient registration
-- Email/password login
-- JWT issue and verification support
-- Logout cookie handling
-- Current authenticated user response
+## 6. Availability Concurrency
 
-### Users module
+Availability writes use a MongoDB-backed per-doctor lock stored in `availability_locks`.
 
-Owns:
-- User identity/profile data
-- Account status
-- Safe public-user serialization
-- User lookup and account updates
+The lock uses a unique doctor identifier, a random ownership token and a 60-second lease. Slot creation and updates acquire the lock before checking for overlapping slots and applying the write.
 
-### Shared middleware
+This provides cross-instance serialization for those protected availability operations. Slot deletion is not wrapped in this lock. Booking separately uses an atomic slot-status update and database constraints.
 
-- `authenticate.ts`: validates the JWT, loads the current user and attaches a minimal request identity.
-- `authorize.ts`: checks required roles.
-- Module services: enforce record ownership and domain-specific access rules.
+Live concurrent-request and multi-instance behavior still requires integration testing.
 
-Both middleware are implemented: `authenticate.ts` validates the HS256 JWT cookie and loads the active user from MongoDB; `authorize.ts` checks the current database role.
+## 7. Payment Architecture
 
-## 6. Data and Trust Boundaries
+Stripe Checkout is optional. The rest of the API can run without payment credentials.
 
-- MongoDB is the source of truth for user role and account status.
-- JWTs carry only minimal identity claims; never include passwords or medical information.
-- A client cannot assign its own role or doctor verification state.
-- Admin privileges are provisioned through a controlled process.
-- Doctor professional approval is separate from login authentication.
-- Medical records, prescriptions and consultation notes require explicit patient/doctor relationship checks.
-- External payment callbacks must be verified by the backend before an appointment is marked paid.
-- AI output is advisory and must not be represented as a diagnosis.
+The payment module:
+- Calculates amounts from server-side appointment data.
+- Creates or resumes idempotent payment attempts.
+- Verifies webhook signatures using the raw request body.
+- Updates payment state from verified provider events.
+- Prevents duplicate or out-of-order events from downgrading a successful payment.
 
-## 7. Security and Privacy Baseline
+Refunds, doctor payouts and net revenue accounting are not implemented.
 
-- Validate untrusted input at API boundaries.
-- Use least-privilege authorization.
-- Do not expose password hashes, private doctor credentials, payment secrets or medical data in public responses.
+See [Payment Flow](PAYMENT_FLOW.md).
+
+## 8. Security and Privacy Boundaries
+
+- Validate untrusted request data with Zod.
+- Use least-privilege role authorization.
+- Check record ownership independently of role checks.
+- Read current account status and role from MongoDB.
+- Never expose password hashes, payment secrets or private professional credentials.
 - Restrict CORS to the configured client origin.
-- Use HttpOnly cookies for browser JWT transport as defined in `AUTHENTICATION.md`.
-- Use HTTPS and production cookie settings in deployment.
-- Origin/Referer checks provide a basic CSRF boundary for browser state-changing requests. Add and test rate limiting for authentication and AI endpoints before public production use.
-- Keep secrets in environment variables, never in source control.
+- Use HttpOnly cookies and HTTPS in production.
+- Keep credentials in environment variables.
+- Apply explicit access checks to prescriptions and other medical data.
+- Treat AI output as advisory, not clinical authority.
 
-## 8. Architecture Constraints
+Authentication rate limiting and broader medical-data privacy testing remain production-hardening tasks.
 
-1. Keep one backend application for the initial product.
-2. Keep business logic inside the relevant module/service, not in route definitions.
-3. Use the MongoDB Native Driver already selected for the project.
-4. Avoid introducing an ORM/ODM or a second authentication framework without a documented decision.
-5. Modules may share common utilities, but should not import another module's internal implementation arbitrarily.
-6. Implement and test one phase at a time.
-7. Update this document when a real architecture decision changes.
+## 9. Architecture Constraints
 
-## 9. Related Documents
+1. Keep the initial backend as one deployable application.
+2. Keep business rules within their relevant feature modules.
+3. Continue using the MongoDB Native Driver.
+4. Avoid adding an ORM or a second authentication framework without an explicit design decision.
+5. Keep route handlers focused on HTTP concerns.
+6. Add indexes for important uniqueness and query patterns.
+7. Update architecture documentation when implementation decisions change.
 
-- [Project Overview](PROJECT_OVERVIEW.md)
-- [Requirements](REQUIREMENTS.md)
+## 10. Related Documents
+
+- [Documentation Index](README.md)
 - [Database Design](DATABASE_DESIGN.md)
-- [API Design](API_DESIGN.md)
-- [Authentication & Authorization](AUTHENTICATION.md)
+- [Authentication](AUTHENTICATION.md)
+- [API Reference](API_REFERENCE.md)
 - [Payment Flow](PAYMENT_FLOW.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+- [Implementation Status](IMPLEMENTATION_STATUS.md)

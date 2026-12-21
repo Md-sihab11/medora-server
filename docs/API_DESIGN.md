@@ -1,24 +1,22 @@
-# API Design
+# Medora API Design
 
-**Project:** Medora  
+**Project:** Medora Healthcare Platform  
 **Backend:** Express.js 5 + TypeScript  
+**Database:** MongoDB Native Driver  
 **Base URL (local):** `http://localhost:5000`  
-**Phase 05 focus:** Authentication API contracts  
-**Status:** Design draft – implementation has not started  
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-21
 
 ## 1. API Conventions
 
-- API requests and responses use JSON unless an endpoint explicitly requires another format.
-- Route handlers validate incoming data with Zod before calling application services.
-- Controllers handle HTTP concerns; business rules belong in services.
-- Use the shared API response utility for consistent response envelopes.
-- Use the global error handler for unexpected and application errors.
-- Never return internal stack traces, database details, secrets or password hashes in production responses.
+- API requests and responses use JSON unless an endpoint requires another format.
+- Request bodies and query parameters are validated using Zod.
+- Controllers handle HTTP concerns.
+- Repositories handle database operations.
+- Business rules and ownership checks are enforced by the backend.
+- Unexpected errors are handled by the global error handler.
+- Sensitive information must never be returned in public API responses.
 
-### Response envelope
-
-Success responses should follow this shape:
+### Standard success response
 
 ```json
 {
@@ -28,182 +26,254 @@ Success responses should follow this shape:
 }
 ```
 
-Error responses should follow the project's standard error format and must not expose internal implementation details.
+Some list endpoints also return pagination metadata.
 
-## 2. Authentication Transport
+### Error handling
 
-The planned browser authentication mechanism is a JWT stored in an HttpOnly cookie.
-
-- The API sets the cookie after successful registration/login.
-- The browser sends it on credentialed requests.
-- The API reads cookies through the existing cookie-parser middleware.
-- The frontend must use credentialed requests.
-- CORS must allow the exact configured client origin with credentials enabled.
-- Production cookie options must match the real frontend/API deployment topology.
-- Do not store JWTs in localStorage or sessionStorage.
-- Add CSRF protection for cookie-authenticated state-changing requests when required by deployment.
-
-The cookie name will be a centralized server constant, proposed as `medora_access_token`. Do not duplicate the string across controllers and middleware.
-
-## 3. Public Authentication Endpoints
-
-### 3.1 Register Patient
-
-**Method:** `POST`  
-**Path:** `/api/auth/register`  
-**Access:** Public
-
-Request body:
-
-```json
-{
-  "name": "Sample Patient",
-  "email": "patient@example.com",
-  "password": "StrongPassword123"
-}
-```
-
-Rules:
-- `name`, `email` and `password` are required and validated.
-- Normalize email by trimming and lowercasing.
-- Reject an existing email with `409 Conflict`.
-- Hash the password before persistence.
-- Assign `role: "PATIENT"` and `accountStatus: "ACTIVE"` on the server.
-- Ignore/reject client-supplied trusted fields such as `role`, `accountStatus`, `emailVerifiedAt` or `isAdmin`.
-- Never accept an Admin role through this endpoint.
-- On success, create the user, issue the planned HttpOnly JWT cookie and return a safe public user object.
-
-**Success status:** `201 Created`
-
-### 3.2 Login
-
-**Method:** `POST`  
-**Path:** `/api/auth/login`  
-**Access:** Public
-
-Request body:
-
-```json
-{
-  "email": "patient@example.com",
-  "password": "StrongPassword123"
-}
-```
-
-Rules:
-- Normalize email before lookup.
-- Compare the supplied password against the stored bcrypt hash.
-- Use a generic error for invalid email/password combinations.
-- Reject suspended accounts.
-- On success, update `lastLoginAt`, issue the JWT cookie and return the safe public user object.
-
-**Success status:** `200 OK`  
-**Invalid credentials:** `401 Unauthorized`
-
-### 3.3 Logout
-
-**Method:** `POST`  
-**Path:** `/api/auth/logout`  
-**Access:** Authenticated
-
-Rules:
-- Clear the authentication cookie using the same path and cookie attributes used when setting it.
-- Return a successful response after clearing the browser cookie.
-- Initial logout clears the browser cookie; it does not revoke a copied stateless JWT before expiry. Token revocation/refresh-token rotation is a future enhancement.
-
-**Success status:** `200 OK`
-
-### 3.4 Current User
-
-**Method:** `GET`  
-**Path:** `/api/auth/me`  
-**Access:** Authenticated
-
-Rules:
-- Verify the JWT and load the current user from MongoDB.
-- Return only public account fields.
-- Do not return `passwordHash`, license documents, private verification notes or medical records.
-
-Example response data:
-
-```json
-{
-  "id": "user-object-id",
-  "name": "Sample Patient",
-  "email": "patient@example.com",
-  "role": "PATIENT",
-  "accountStatus": "ACTIVE"
-}
-```
-
-**Success status:** `200 OK`
-
-## 4. Authorization Conventions
-
-Authentication answers "who is making the request?" Authorization answers "is this user allowed to perform this action?"
-
-- Public routes do not require a JWT.
-- Protected routes run authentication middleware before authorization middleware.
-- Role-based access is checked on the backend.
-- Data ownership is checked separately in the relevant service/controller.
-- Doctor operations require the `DOCTOR` role and an approved doctor profile.
-- Admin routes require the `ADMIN` role.
-- A role supplied by the frontend is never trusted.
-
-## 5. Standard Status Codes
-
-| Status | Usage |
+| Status | Meaning |
 |---|---|
-| `200` | Successful login, logout or current-user request. |
-| `201` | Patient account created. |
-| `400` | Zod/request validation error. |
-| `401` | Missing/invalid/expired token or invalid credentials. |
-| `403` | Authenticated user lacks permission or required account/doctor state. |
-| `404` | Requested resource does not exist. |
-| `409` | Duplicate email or conflicting resource. |
-| `500` | Unexpected server error. |
+| 400 | Invalid input or validation error |
+| 401 | Authentication required or invalid credentials |
+| 403 | Insufficient permissions |
+| 404 | Resource not found |
+| 409 | Resource conflict |
+| 500 | Unexpected server error |
 
-## 6. Planned Route Protection Pattern
+## 2. Authentication Design
 
-- `authenticate` verifies the token and loads the current active user.
-- `authorize(...roles)` checks one or more allowed roles.
-- Module services additionally enforce ownership and relationship rules.
+Authentication uses JWTs stored in HttpOnly cookies.
 
-Examples for later phases:
+- Registration creates a Patient account.
+- Login validates credentials and issues the cookie.
+- Logout clears the cookie.
+- Protected routes verify the JWT.
+- Authentication middleware loads the current user from MongoDB.
+- Authorization middleware checks the user's current role.
+- Record ownership is checked separately.
 
-| Route group | Required access |
+The backend does not trust role values supplied by the frontend.
+
+## 3. API Route Groups
+
+### Health
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/` | Public |
+| GET | `/health` | Public |
+
+### Authentication
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/logout` | Authenticated |
+| GET | `/api/auth/me` | Authenticated |
+
+### Users
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/users/me` | Authenticated |
+| PATCH | `/api/users/me` | Authenticated |
+
+Users can update their own permitted profile fields. Trusted fields such as role and account status cannot be assigned through profile updates.
+
+### Departments
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/departments` | Public |
+| POST | `/api/departments` | Admin |
+| PATCH | `/api/departments/:id` | Admin |
+
+### Clinics
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/clinics` | Public |
+| POST | `/api/clinics` | Admin |
+| PATCH | `/api/clinics/:id` | Admin |
+
+### Doctors
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/doctors` | Public |
+| POST | `/api/doctors/apply` | Patient |
+| GET | `/api/doctors/me` | Doctor |
+
+### Admin Doctor Review
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/admin/doctors/pending` | Admin |
+| PATCH | `/api/admin/doctors/:id/review` | Admin |
+
+Doctor-only operational access requires an approved doctor profile.
+
+### Doctor Search Parameters
+
+| Parameter | Purpose |
 |---|---|
-| `/api/auth/me` | Authenticated |
-| Patient-owned appointment routes | Authenticated Patient + ownership |
-| Doctor slot/appointment management | Approved Doctor + ownership |
-| `/api/admin/*` | Admin |
+| `q` | Search doctor name, bio or qualifications |
+| `departmentId` | Filter by department |
+| `clinicId` | Filter by clinic |
+| `city` | Filter by clinic city |
+| `minFee` | Minimum consultation fee |
+| `maxFee` | Maximum consultation fee |
+| `minExperience` | Minimum experience |
+| `maxExperience` | Maximum experience |
+| `sort` | `newest`, `fee-low`, `fee-high`, `experience` |
+| `page` | Page number |
+| `limit` | Results per page |
 
-These are access-design examples. The full endpoint list will be specified as each module is planned.
+### Availability
 
-## 7. Out of Scope for Initial Phase 05
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/availability` | Public |
+| POST | `/api/availability` | Approved Doctor |
+| GET | `/api/availability/me` | Approved Doctor |
+| PATCH | `/api/availability/:id` | Approved Doctor |
+| DELETE | `/api/availability/:id` | Approved Doctor |
 
-The following routes must not be implemented implicitly as part of the initial authentication work:
+Available-slot search supports doctor, clinic and date-range filters.
 
-- Google OAuth
-- Email verification delivery
-- Password reset
-- Refresh-token rotation or server-side token revocation
-- Doctor application and professional verification
-- Admin user/role management
+Doctor slot management is restricted to the owning doctor.
 
-Each requires an explicit contract and corresponding security rules before implementation.
+### Appointments
 
-## 8. Phase 05 API Acceptance Checklist
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/appointments` | Patient |
+| GET | `/api/appointments/me` | Patient or Doctor |
+| PATCH | `/api/appointments/:id/status` | Patient or Doctor |
 
-- [ ] Register Patient
-- [ ] Login
-- [ ] Logout
-- [ ] Get current user
-- [ ] Validate all input with Zod
-- [ ] Set and clear the HttpOnly cookie correctly
-- [ ] Return standard success/error envelopes
-- [ ] Return correct 400, 401, 403 and 409 responses
-- [ ] Never return password hashes or trusted internal fields
-- [ ] Verify role and ownership on protected routes
+Booking requires an available server-side slot reference.
 
-**Implementation status:** Not started. Endpoint contracts are planned and must be tested after implementation.
+Appointment status updates are restricted by ownership and business rules. Supported updates include completion and cancellation, subject to payment restrictions.
+
+### Payments
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/payments/checkout` | Patient, own appointment |
+| GET | `/api/payments/appointment/:appointmentId` | Patient, own appointment |
+| POST | `/api/payments/webhook` | Verified Stripe event |
+| GET | `/api/admin/payments` | Admin |
+| GET | `/api/admin/payments/:id` | Admin |
+
+Admin payment listing supports pagination and filters such as status, patient, appointment and date range.
+
+Payment functionality requires Stripe credentials. The backend calculates amounts from appointment data. A successful browser redirect is not proof of payment.
+
+### Prescriptions
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/prescriptions` | Approved Doctor |
+| GET | `/api/prescriptions/me` | Patient |
+
+Prescription creation is subject to appointment eligibility and ownership checks.
+
+### Reviews
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/reviews` | Patient |
+| GET | `/api/reviews/doctor/:doctorId` | Public |
+
+Review creation is restricted to eligible completed appointments.
+
+### AI Assistant
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/ai/triage` | Patient |
+| POST | `/api/ai/match-doctors` | Patient |
+
+AI triage provides specialty and urgency guidance.
+
+Doctor matching uses available doctor information and patient preferences to produce recommendations.
+
+AI responses are advisory. They do not diagnose, prescribe medication or replace professional medical care.
+
+### Support
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/support/tickets` | Patient or Doctor |
+| GET | `/api/support/tickets/me` | Patient or Doctor |
+| GET | `/api/admin/support/tickets` | Admin |
+| PATCH | `/api/admin/support/tickets/:id` | Admin |
+
+Supported ticket categories:
+- `GENERAL`
+- `BILLING`
+- `APPOINTMENT`
+- `TECHNICAL`
+- `OTHER`
+
+Supported ticket statuses:
+- `OPEN`
+- `IN_PROGRESS`
+- `RESOLVED`
+- `CLOSED`
+
+Users can list their own tickets. Admins can list tickets, filter them and update their status or reply.
+
+### Admin
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/admin/users` | Admin |
+| PATCH | `/api/admin/users/:id/status` | Admin |
+| GET | `/api/admin/appointments` | Admin |
+
+### Analytics
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/analytics/operator` | Admin |
+
+Operator analytics supports period and custom date-range filtering.
+
+Revenue represents gross successful payments. Refunds, provider fees, taxes and doctor payouts are not deducted.
+
+## 4. Security Rules
+
+1. Protected routes require a valid authentication cookie.
+2. Role checks are performed by the backend.
+3. Record ownership must be checked independently.
+4. Doctor operations require professional approval.
+5. User input is validated before database operations.
+6. Sensitive fields are excluded from public responses.
+7. Payment webhook signatures must be verified.
+8. Medical data must only be returned to authorized users.
+9. Production deployments must use HTTPS and protected environment variables.
+
+## 5. Current Limitations
+
+The following features are not included in the current API implementation:
+
+- Email verification.
+- Password reset.
+- Refresh-token rotation.
+- Google OAuth.
+- Refund processing.
+- Doctor payouts.
+- Net revenue accounting.
+- Geospatial distance ranking.
+- Full MongoDB-backed API integration test coverage.
+
+## 6. Related Documentation
+
+- [API Reference](API_REFERENCE.md)
+- [Authentication](AUTHENTICATION.md)
+- [Database Design](DATABASE_DESIGN.md)
+- [System Architecture](SYSTEM_ARCHITECTURE.md)
+- [Payment Flow](PAYMENT_FLOW.md)
+- [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+- [Implementation Status](IMPLEMENTATION_STATUS.md)

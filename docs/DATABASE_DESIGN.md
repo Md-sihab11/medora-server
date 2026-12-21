@@ -1,155 +1,265 @@
 # Database Design
 
-**Project:** Medora  
+**Project:** Medora Healthcare Platform  
 **Database:** MongoDB Atlas  
 **Driver:** MongoDB Native Driver  
-**Phase 05 focus:** User identity, roles and authentication data  
-**Status:** Design reference aligned with implemented collections  
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
 ## 1. Database Principles
 
-- Use MongoDB Native Driver; no ODM is currently selected.
-- Keep identity data separate from medical, appointment and payment data.
-- Use MongoDB ObjectId values for document identifiers and references.
-- Validate input at the application boundary with Zod.
-- Enforce uniqueness and important invariants with database indexes where possible.
-- Never store plaintext passwords, JWTs or payment secrets in collections.
-- Do not embed a patient's full medical history inside the user document.
+- MongoDB Native Driver is used for database operations.
+- MongoDB ObjectId is used for document identifiers and references.
+- Zod validates incoming API data.
+- Important uniqueness and query constraints are enforced through indexes.
+- Passwords are stored as hashes, never as plaintext.
+- Sensitive medical and payment data must remain protected.
+- Repositories manage database access for their respective modules.
 
-The database connection is managed through `src/config/database.ts`. Feature repositories access the connected database through the shared database helper.
+The database connection is managed by `src/config/database.ts`.
 
-## 2. Initial Authentication Collection: `users`
+## 2. Main Collections
 
-The `users` collection stores the account identity shared by Patients, Doctors and Admins.
+| Collection | Responsibility |
+|---|---|
+| `users` | Patient, Doctor and Admin account identity |
+| `doctors` | Professional doctor profiles and verification |
+| `departments` | Medical departments and specialties |
+| `clinics` | Clinic details and locations |
+| `slots` | Doctor availability slots |
+| `availability_locks` | Per-doctor availability write coordination |
+| `appointments` | Appointment booking and lifecycle |
+| `payments` | Payment attempts and payment status |
+| `prescriptions` | Prescription and consultation information |
+| `reviews` | Patient reviews and doctor ratings |
+| `support_tickets` | Patient/Doctor support requests and Admin replies |
 
-### Proposed document
+There is no separate `patients` collection in the current design. Patient account identity is stored in `users`.
 
-| Field | Type | Required | Notes |
-|---|---|---:|---|
-| `_id` | ObjectId | Yes | MongoDB document identifier. |
-| `name` | string | Yes | Display name. |
-| `email` | string | Yes | Trimmed and lowercased before storage. |
-| `passwordHash` | string | Yes for password accounts | bcrypt hash only; never plaintext. |
-| `role` | enum string | Yes | `PATIENT`, `DOCTOR` or `ADMIN`. |
-| `accountStatus` | enum string | Yes | `ACTIVE` or `SUSPENDED`. |
-| `emailVerifiedAt` | Date or null | Yes | Null until an email-verification flow is implemented and completed. |
-| `createdAt` | Date | Yes | Creation timestamp. |
-| `updatedAt` | Date | Yes | Last update timestamp. |
-| `lastLoginAt` | Date or null | No | Updated after successful login. |
+## 3. Users Collection
 
-### Example (illustrative only)
+The `users` collection stores shared account information.
 
-```json
-{
-  "_id": "ObjectId",
-  "name": "Sample Patient",
-  "email": "patient@example.com",
-  "passwordHash": "<bcrypt-hash>",
-  "role": "PATIENT",
-  "accountStatus": "ACTIVE",
-  "emailVerifiedAt": null,
-  "createdAt": "2026-12-17T00:00:00.000Z",
-  "updatedAt": "2026-12-17T00:00:00.000Z",
-  "lastLoginAt": null
-}
-```
-
-The example is a shape reference, not a literal document to insert.
-
-## 3. Role and Verification Separation
-
-The user's account role answers **what kind of account is this?** The account status answers **can this account currently sign in and use protected features?** Professional verification answers **is this doctor approved to provide services on the platform?**
-
-These are different concepts:
-
-- `role`: `PATIENT`, `DOCTOR`, `ADMIN`
-- `accountStatus`: `ACTIVE`, `SUSPENDED`
-- `emailVerifiedAt`: email verification state
-- `doctors.verificationStatus`: doctor application state, planned values `PENDING_REVIEW`, `APPROVED`, `REJECTED`
-
-Do not use one generic `isVerified` boolean for all of these states.
-
-## 4. Doctor Profile Collection (implemented)
-
-Doctor-specific professional information belongs in a separate `doctors` collection, not in the general user document.
-
-Proposed core fields:
-
-| Field | Type | Notes |
+| Field | Type | Description |
 |---|---|---|
-| `_id` | ObjectId | Doctor profile identifier. |
-| `userId` | ObjectId | References `users._id`; unique. |
-| `verificationStatus` | enum string | Pending review, approved or rejected. |
-| `departmentId` | ObjectId | References a department when department module exists. |
-| `licenseNumber` | string | Sensitive professional credential; restrict access. |
-| `createdAt` | Date | Creation timestamp. |
-| `updatedAt` | Date | Last update timestamp. |
+| `_id` | ObjectId | User identifier |
+| `name` | string | Display name |
+| `email` | string | Normalized email |
+| `passwordHash` | string | bcrypt password hash |
+| `role` | string | `PATIENT`, `DOCTOR`, `ADMIN` |
+| `accountStatus` | string | Account status |
+| `createdAt` | Date | Creation time |
+| `updatedAt` | Date | Last update |
+| `lastLoginAt` | Date/null | Last successful login |
 
-This is a preliminary outline only. Full doctor profile, clinic, education, fee and schedule fields will be designed in the Doctor/Clinic phase. License documents and private verification notes must not be exposed in public doctor search responses.
+Profile fields may include phone, bio and avatar URL.
 
-## 5. Current and Deferred Collection Boundaries
+Never expose `passwordHash` through API responses.
 
-The following collections are used by the current backend. Module-specific TypeScript documents define their stored fields.
+## 4. Doctors Collection
 
-| Collection | Responsibility | Data access principle |
+The `doctors` collection stores professional information separately from account identity.
+
+Important fields include:
+
+- `userId`: reference to the corresponding user.
+- `departmentId`: medical department reference.
+- `clinicIds`: assigned clinic references.
+- `verificationStatus`: professional approval state.
+- Professional qualifications and experience.
+- Consultation fee and profile information.
+- Professional credentials and other restricted information.
+
+Doctor account role and professional approval are separate concepts.
+
+Doctor-only operational features require the appropriate account role and an approved doctor profile.
+
+## 5. Departments and Clinics
+
+### Departments
+
+Stores medical specialties and department information.
+
+Typical data includes:
+- Name
+- Slug
+- Description
+- Active status
+- Creation and update timestamps
+
+### Clinics
+
+Stores clinic information, including:
+- Name
+- Address
+- City
+- Contact information
+- Active status
+- Creation and update timestamps
+
+Only authorized Admin operations should create or modify these records.
+
+## 6. Availability Collections
+
+### `slots`
+
+Stores doctor availability.
+
+Important fields:
+
+| Field | Type |
+|---|---|
+| `_id` | ObjectId |
+| `doctorId` | ObjectId |
+| `clinicId` | ObjectId |
+| `startAt` | Date |
+| `endAt` | Date |
+| `status` | string |
+| `createdAt` | Date |
+| `updatedAt` | Date |
+
+The slot status includes availability and booking state.
+
+### `availability_locks`
+
+Coordinates availability writes for a doctor.
+
+| Field | Type | Description |
 |---|---|---|
-| `patients` | Not currently a separate collection; patient identity is held in `users` | Patient-owned access rules. |
-| `doctors` | Professional profile and verification | Public profile fields are separated from private credentials. |
-| `departments` | Medical specialties/departments | Read access may be public; writes are restricted. |
-| `clinics` | Clinic/location details | Managed by authorized users. |
-| `slots` | Doctor availability | Doctor ownership and availability rules enforced. |
-| `appointments` | Booking and consultation lifecycle | Patient/doctor relationship and role checks required. |
-| `payments` | Gateway transaction records | Restricted to payer, authorized operations and audit workflows. |
-| `prescriptions` | Prescriptions and consultation notes | Strict patient/doctor relationship checks. |
-| `reviews` | Patient feedback and ratings | Authenticated and appointment-aware rules. |
+| `_id` | ObjectId | Lock document identifier |
+| `doctorId` | ObjectId | Doctor whose availability is locked |
+| `token` | string | Unique lock ownership token |
+| `leaseUntil` | Date | Lock expiration time |
 
-Medical data must remain in dedicated collections with explicit access checks. Do not grant broad access to all collections merely because a user is a Doctor or Admin.
+The repository uses a unique doctor index and a lease-based locking mechanism.
 
-## 6. Required Indexes
+The current implementation uses a 60-second lease. Live multi-instance concurrency behavior still requires integration testing.
 
-Create and verify indexes as part of database initialization or a controlled index setup process.
+## 7. Appointments Collection
+
+Stores appointment bookings and their lifecycle.
+
+Appointment relationships include:
+- Patient user reference
+- Doctor profile reference
+- Slot reference
+- Appointment status
+- Payment status
+- Consultation and timestamp information
+
+The backend validates slot availability and ownership before booking.
+
+Booking uses an atomic slot-status update to prevent multiple successful reservations of the same slot.
+
+## 8. Payments Collection
+
+Stores payment records associated with appointments.
+
+Important data includes:
+- Appointment reference
+- Patient reference
+- Amount and currency
+- Payment status
+- Payment attempt information
+- Provider session information
+- Creation and update timestamps
+- Successful payment timestamp
+
+Stripe credentials and secrets must never be stored in ordinary payment documents.
+
+The backend calculates the amount from server-side appointment data.
+
+Payment success is confirmed through a verified Stripe webhook, not a browser redirect.
+
+## 9. Prescriptions Collection
+
+Stores prescriptions created by authorized doctors.
+
+Access must be restricted to the relevant patient and authorized doctor relationship.
+
+Prescription data must not be exposed through public doctor or appointment endpoints.
+
+## 10. Reviews Collection
+
+Stores patient reviews for eligible completed appointments.
+
+The system enforces one review per completed appointment and uses review data to calculate doctor rating information.
+
+## 11. Support Tickets Collection
+
+The `support_tickets` collection stores support requests.
+
+| Field | Type | Description |
+|---|---|---|
+| `_id` | ObjectId | Ticket identifier |
+| `userId` | ObjectId | Ticket owner |
+| `subject` | string | Ticket subject |
+| `category` | string | Ticket category |
+| `message` | string | User message |
+| `appointmentId` | ObjectId/null | Optional appointment reference |
+| `status` | string | Ticket status |
+| `adminReply` | string/null | Admin response |
+| `repliedBy` | ObjectId/null | Admin user reference |
+| `repliedAt` | Date/null | Reply timestamp |
+| `createdAt` | Date | Creation timestamp |
+| `updatedAt` | Date | Last update |
+
+Supported categories:
+- `GENERAL`
+- `BILLING`
+- `APPOINTMENT`
+- `TECHNICAL`
+- `OTHER`
+
+Supported statuses:
+- `OPEN`
+- `IN_PROGRESS`
+- `RESOLVED`
+- `CLOSED`
+
+Users can view their own tickets. Admins can list and update tickets.
+
+## 12. Database Indexes
+
+The repositories create indexes during server initialization.
+
+Known important indexes include:
 
 | Collection | Index | Purpose |
 |---|---|---|
-| `users` | `{ email: 1 }` unique | Prevent duplicate accounts, including case-normalized duplicates. |
-| `doctors` | `{ userId: 1 }` unique | One doctor profile per user account. |
+| `users` | Unique normalized email | Prevent duplicate accounts |
+| `doctors` | Unique `userId` | One doctor profile per user |
+| `slots` | Unique `doctorId` + `startAt` | Prevent duplicate doctor slot starts |
+| `slots` | `clinicId` + `status` + `startAt` | Availability search |
+| `slots` | `doctorId` + `startAt` + `endAt` | Doctor time-range queries |
+| `availability_locks` | Unique `doctorId` | One lock document per doctor |
+| `support_tickets` | `userId` + `createdAt` | User ticket history |
+| `support_tickets` | `status` + `createdAt` | Admin status filtering |
+| `support_tickets` | `category` + `createdAt` | Admin category filtering |
 
-Implemented repositories also create indexes for slots, active appointments, payment attempts/sessions, prescriptions and reviews. Review each module repository for the exact index names and query patterns.
+Other module repositories create their own indexes for appointments, payments, prescriptions and reviews.
 
-## 7. Data Integrity Rules
+## 13. Data Integrity Rules
 
-1. Normalize email before every insert and lookup.
-2. The unique email index is the final protection against concurrent duplicate registrations.
-3. Store `passwordHash`, never a plaintext password.
-4. Do not accept `role`, `accountStatus`, `emailVerifiedAt` or doctor verification status from public registration input.
-5. Public patient registration assigns `PATIENT` and `ACTIVE` server-side.
-6. Doctor verification status is controlled by the Admin workflow.
-7. Admin creation/promotion must use a controlled trusted process, never public self-registration.
-8. When a user is suspended, authentication middleware must deny protected access.
-9. Responses must use explicit public projections/serializers and must not expose password hashes or private verification fields.
+1. Normalize email before storage and lookup.
+2. Never store plaintext passwords.
+3. Public registration cannot assign an Admin or Doctor role.
+4. Doctor approval is controlled by Admin operations.
+5. Validate referenced document existence and ownership in application logic.
+6. Appointment booking must validate slot availability.
+7. Payment amounts must be calculated by the backend.
+8. Payment success requires a verified provider event.
+9. Users must only access their own private records unless explicitly authorized.
+10. Never expose sensitive credentials or medical information in public responses.
 
-## 8. Relationship Strategy
+## 14. Implementation Notes
 
-MongoDB references are used for relationships that are independently queried or have their own lifecycle:
+The database repositories and index initialization are implemented in the backend.
 
-- `doctors.userId` → `users._id`
-- `appointments.patientId` → `users._id`
-- `appointments.doctorId` → `doctors._id`
-- `prescriptions.appointmentId` → `appointments._id`
+A passing TypeScript build or schema test suite does not prove:
+- Live MongoDB index creation.
+- Historical data compatibility.
+- Concurrent booking correctness.
+- Multi-instance lock behavior.
+- Medical-data access correctness.
 
-These are planned references; final relationships will be confirmed in each module's database design. The application must validate referenced document ownership and existence because MongoDB does not enforce foreign keys automatically.
-
-## 9. Authentication Data Checklist
-
-- [x] Define TypeScript User and role types.
-- [x] Create the `users` collection repository.
-- [x] Add the unique normalized-email index.
-- [x] Implement password hash storage.
-- [x] Implement safe public-user projection.
-- [x] Ensure public registration cannot set trusted fields.
-- [x] Verify account status during authentication.
-- [x] Verify current role from the database for protected requests.
-- [x] Add the unique `doctors.userId` index.
-
-**Implementation status:** User, doctor, clinic, department, availability, appointment, payment, prescription and review repositories are implemented. Index creation runs during server startup; live data and concurrency verification remain pending.
+These require database-backed integration and deployment verification.

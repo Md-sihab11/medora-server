@@ -3,114 +3,224 @@
 **Repository:** `Md-sihab11/medora-server`  
 **Architecture:** Modular Monolith  
 **Stack:** Express 5, TypeScript, MongoDB Native Driver  
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
-## Development workflow
+## Development Workflow
 
-1. Define business rules and API contracts.
-2. Implement a focused module.
-3. Validate input and enforce ownership/role rules.
-4. Add indexes and unit tests.
-5. Run build and automated tests.
-6. Consolidate changes into a reviewed commit.
-7. Mark work verified only after the relevant checks pass.
+1. Review existing implementation before adding a feature.
+2. Define business rules and API contracts.
+3. Implement the feature inside its relevant module.
+4. Add validation and authorization.
+5. Add or update database indexes when necessary.
+6. Run the TypeScript build.
+7. Run automated tests.
+8. Perform relevant API and integration testing.
+9. Update documentation.
+10. Consolidate changes into a reviewed commit.
 
-## Phases 01–04: Foundation
+A feature is not considered fully verified only because its code has been written.
+
+## Phase 01-04: Backend Foundation
 
 **Code status: IMPLEMENTED**
 
-- [x] Express 5, TypeScript ESM and modular structure.
-- [x] MongoDB Native Driver connection and environment validation.
-- [x] Helmet, CORS, request-origin checks, API response helpers and global error handling.
+- [x] Express 5 and TypeScript setup.
+- [x] MongoDB Native Driver connection.
+- [x] Environment validation.
+- [x] Modular backend structure.
+- [x] Helmet, CORS and cookie parsing.
+- [x] Standard API response utilities.
+- [x] Global error handling.
+- [x] Health endpoint.
 
 ## Phase 05: Authentication and Authorization
 
-**Code status: IMPLEMENTED; integration verification pending**
+**Code status: IMPLEMENTED**
 
-- [x] Patient registration, bcrypt password hashing and JWT cookie login/logout.
-- [x] Current-user endpoint, active-account checks and role authorization.
-- [x] HttpOnly cookie security and production HTTPS configuration.
-- [ ] Email verification, password reset, refresh-token rotation and Google OAuth are deferred.
+- [x] Patient registration.
+- [x] bcrypt password hashing.
+- [x] JWT authentication.
+- [x] HttpOnly cookie transport.
+- [x] Login and logout.
+- [x] Current-user endpoint.
+- [x] Authentication middleware.
+- [x] Role authorization.
+- [x] Active-account checks.
+- [ ] Email verification.
+- [ ] Password reset.
+- [ ] Refresh-token rotation.
+- [ ] Google OAuth.
 
-## Phases 06–07: User, Doctor, Clinic and Discovery
+The deferred items require separate implementation and security design.
+
+## Phase 06-07: Users, Doctors and Discovery
 
 **Code status: IMPLEMENTED**
 
-- [x] Profile read/update, department and clinic management.
-- [x] Doctor application and private professional credentials.
-- [x] Admin approval/rejection with reviewer and timestamp.
-- [x] Approved-doctor guard and public doctor search/filter/sort/pagination.
-- [ ] Condition-based search and geospatial distance ranking are deferred.
+- [x] User profile retrieval and updates.
+- [x] Department management.
+- [x] Clinic management.
+- [x] Doctor application.
+- [x] Doctor profile management.
+- [x] Admin approval and rejection.
+- [x] Approved-doctor access guard.
+- [x] Doctor search and filtering.
+- [x] Search pagination and sorting.
+- [ ] Condition-based doctor discovery.
+- [ ] Geospatial distance ranking.
+- [ ] Doctor resubmission after rejection.
 
 ## Phase 08: Availability
 
-**Code status: IMPLEMENTED; distributed concurrency limitation remains**
+**Code status: IMPLEMENTED; INTEGRATION VERIFICATION PENDING**
 
-- [x] Doctor slot create/read/update/delete.
-- [x] Future interval and duration validation, overlap checks and unique doctor/start-time index.
-- [ ] Multi-instance overlap locking is not implemented.
+- [x] Create doctor availability slots.
+- [x] List doctor slots.
+- [x] Public available-slot search.
+- [x] Update availability slots.
+- [x] Delete available slots.
+- [x] Validate slot duration and future time.
+- [x] Prevent overlapping slots.
+- [x] MongoDB-backed per-doctor availability locking.
+- [ ] Live concurrent-write verification.
+- [ ] Multi-instance deployment verification.
+
+Availability locking uses the `availability_locks` collection with a lease-based lock. The lock protects the current create and update workflows. Deletion is not wrapped in the same lock.
 
 ## Phase 09: Appointments
 
-**Code status: IMPLEMENTED; live concurrency verification pending**
+**Code status: IMPLEMENTED; INTEGRATION VERIFICATION PENDING**
 
-- [x] Atomic reservation of an available slot.
-- [x] Patient and doctor appointment history.
-- [x] Ownership-checked cancellation/completion with payment-state guards.
-- [x] Partial unique index for one active booking per slot.
-- [ ] Live MongoDB concurrency and lifecycle tests.
+- [x] Book an available slot.
+- [x] Atomic slot reservation.
+- [x] Patient appointment history.
+- [x] Doctor appointment history.
+- [x] Appointment status management.
+- [x] Ownership validation.
+- [x] Payment-state cancellation restrictions.
+- [ ] Live concurrent booking tests.
+- [ ] Full appointment lifecycle integration tests.
 
 ## Phase 10: Payments
 
-**Code status: Stripe Checkout implemented; provider onboarding and live verification pending**
+**Code status: STRIPE CHECKOUT IMPLEMENTED; LIVE PROVIDER VERIFICATION PENDING**
 
-- [x] Server-side fee calculation and hosted Checkout session.
-- [x] Idempotent payment attempts and retry compare-and-set.
-- [x] Signed webhook validation, out-of-order event handling and payment status lookup.
-- [x] Gross successful-payment volume in Admin analytics.
-- [ ] Live provider verification, refunds, doctor payouts and net revenue accounting are deferred.
+- [x] Optional Stripe configuration.
+- [x] Server-side consultation fee calculation.
+- [x] Stripe Checkout session creation.
+- [x] Payment attempt handling.
+- [x] Idempotency support.
+- [x] Signed webhook verification.
+- [x] Payment status lookup.
+- [x] Admin payment listing and detail endpoints.
+- [x] Gross successful-payment analytics.
+- [ ] Live Stripe test-mode verification.
+- [ ] Refund processing.
+- [ ] Doctor payouts.
+- [ ] Net revenue accounting.
 
 ## Phase 11: Prescriptions and Reviews
 
 **Code status: IMPLEMENTED**
 
-- [x] Doctor prescription creation for completed appointments.
-- [x] Patient retrieval of own prescriptions.
-- [x] One review per completed appointment and doctor rating aggregation.
-- [ ] Medical-data integration and privacy tests.
+- [x] Doctor prescription creation.
+- [x] Prescription eligibility checks.
+- [x] Patient prescription retrieval.
+- [x] Patient reviews.
+- [x] Completed-appointment review eligibility.
+- [x] One review per eligible appointment.
+- [x] Doctor rating aggregation.
+- [ ] Expanded medical-data privacy tests.
 
 ## Phase 12: AI Assistant
 
-**Code status: IMPLEMENTED; real provider-key verification pending**
+**Code status: IMPLEMENTED; PROVIDER VERIFICATION PENDING**
 
+- [x] AI triage endpoint.
 - [x] Optional Google GenAI integration.
-- [x] Specialty navigation and emergency keyword fallback.
-- [x] No-diagnosis/no-prescription guardrails.
-- [ ] Real-key Gemini integration and clinical safety review.
+- [x] Rule-based fallback.
+- [x] Emergency keyword handling.
+- [x] Specialty recommendations.
+- [x] AI doctor matching.
+- [x] Doctor preference filtering.
+- [ ] Live Gemini provider verification.
+- [ ] Clinical safety review.
+
+AI features are advisory and must not be presented as diagnosis or treatment.
 
 ## Phase 13: Admin and Analytics
 
 **Code status: IMPLEMENTED**
 
-- [x] Admin user listing, suspension/reactivation and appointment listing.
-- [x] Admin doctor review queue.
-- [x] Operator analytics for activity, ratings and gross successfully captured payments.
+- [x] Admin user listing.
+- [x] Account suspension and reactivation.
+- [x] Admin appointment listing.
+- [x] Doctor application review.
+- [x] Admin payment listing.
+- [x] Admin payment detail retrieval.
+- [x] Operator analytics.
+- [x] Date-range analytics filtering.
+- [ ] Full analytics integration verification.
 
-## Phase 14: Testing and Security
+## Phase 14: Contact and Support
 
-**Status: AUTOMATED VERIFICATION PENDING FOR THE CONSOLIDATED COMMIT**
+**Code status: IMPLEMENTED; API VERIFICATION PENDING**
+
+- [x] Patient support ticket creation.
+- [x] Doctor support ticket creation.
+- [x] User's own ticket listing.
+- [x] Admin ticket listing.
+- [x] Ticket status updates.
+- [x] Admin reply support.
+- [ ] Appointment-reference ownership verification.
+- [ ] Support API integration tests.
+
+## Phase 15: Automated Testing
+
+**CODE STATUS: UNIT TESTS EXPANDED**
 
 - [x] Domain schema unit tests.
-- [x] GitHub Actions workflow for Node.js 24 build and tests.
+- [x] Authentication and user schema tests.
+- [x] Doctor and clinic schema tests.
+- [x] Availability and appointment schema tests.
+- [x] Payment and prescription schema tests.
+- [x] Review, AI and support schema tests.
+- [x] GitHub Actions build/test workflow.
+- [x] User-reported test result: 26 passed, 0 failed.
+- [ ] Final consolidated build verification.
 - [ ] MongoDB-backed API integration tests.
-- [ ] Authentication/authorization integration tests.
-- [ ] Concurrent booking, cancellation and webhook tests.
-- [ ] Medical-data privacy review.
+- [ ] Authentication and authorization integration tests.
+- [ ] Concurrent booking and availability tests.
+- [ ] Payment webhook integration tests.
 
-## Phase 15: Documentation and Deployment
+The 26 passing tests validate domain schemas. They do not represent full API or database integration coverage.
 
-**Code status: DOCUMENTATION UPDATED; DEPLOYMENT IS USER-OPERATED**
+## Phase 16: Documentation and Deployment
 
-- [x] README, API reference, payment flow and implementation status.
-- [x] Production environment checklist and health endpoint.
-- [ ] Deploy API and verify deployed environment.
+**STATUS: DOCUMENTATION UPDATE IN PROGRESS**
+
+- [x] README.
+- [x] API reference.
+- [x] Payment flow documentation.
+- [x] Implementation status.
+- [x] System architecture update.
+- [x] Database design update.
+- [x] Development roadmap update.
+- [ ] Final documentation review.
+- [ ] Final TypeScript build.
+- [ ] Final automated test run.
+- [ ] Live API verification.
+- [ ] Production deployment verification.
+
+## Final Completion Criteria
+
+The backend can be considered ready for final handoff after:
+
+1. All documentation reflects the actual implementation.
+2. `npm run build` succeeds.
+3. `npm test` succeeds.
+4. Relevant API endpoints are tested.
+5. MongoDB-backed behavior is verified.
+6. Payment test-mode behavior is verified where configured.
+7. Production health endpoint is checked.
+8. Known limitations are documented.
