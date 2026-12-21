@@ -8,7 +8,7 @@ import { insertClinic, listClinics, updateClinic } from "./clinic.repository.js"
 import { toPublicClinic } from "./clinic.types.js";
 
 export const getClinics = asyncHandler(async (_req: Request, res: Response) => {
-  const clinics = await listClinics();
+  const clinics = await listClinics(true);
   sendResponse(res, 200, { success: true, message: "Clinics retrieved", data: clinics.map(toPublicClinic) });
 });
 
