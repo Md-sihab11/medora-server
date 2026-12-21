@@ -250,7 +250,8 @@ export const prepareSslCommerzPaymentForRetry = async (
 export const updateSslCommerzSession = async (
   paymentId: ObjectId,
   transactionId: string,
-  sessionKey: string
+  sessionKey: string,
+  checkoutUrl: string
 ): Promise<boolean> => {
   const result = await collection().updateOne(
     {
@@ -262,6 +263,7 @@ export const updateSslCommerzSession = async (
     {
       $set: {
         gatewaySessionKey: sessionKey,
+        gatewayCheckoutUrl: checkoutUrl,
         updatedAt: new Date(),
       },
     }
@@ -276,6 +278,7 @@ export const updateSslCommerzPaymentStatus = async (
     validationId?: string;
     bankTransactionId?: string;
     cardType?: string;
+    riskLevel?: number;
   }
 ): Promise<boolean> => {
   const allowedStatuses: PaymentStatus[] =
@@ -293,6 +296,7 @@ export const updateSslCommerzPaymentStatus = async (
         ...(result.validationId ? { gatewayValidationId: result.validationId } : {}),
         ...(result.bankTransactionId ? { bankTransactionId: result.bankTransactionId } : {}),
         ...(result.cardType ? { cardType: result.cardType } : {}),
+        ...(result.riskLevel !== undefined ? { riskLevel: result.riskLevel } : {}),
         paidAt: result.status === "SUCCEEDED" ? new Date() : null,
         updatedAt: new Date(),
       },
