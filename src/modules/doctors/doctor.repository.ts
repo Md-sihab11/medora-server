@@ -86,6 +86,7 @@ export const countPendingDoctors = (): Promise<number> =>
 export interface DoctorSearchFilter {
   departmentId?: ObjectId;
   clinicId?: ObjectId;
+  clinicIds?: ObjectId[];
   userIds?: ObjectId[];
   minFee?: number;
   maxFee?: number;
@@ -99,6 +100,7 @@ const buildDoctorSearchQuery = (filter: DoctorSearchFilter): Filter<DoctorDocume
   const query: Filter<DoctorDocument> = { verificationStatus: "APPROVED" };
   if (filter.departmentId) query.departmentId = filter.departmentId;
   if (filter.clinicId) query.clinicIds = filter.clinicId;
+  if (filter.clinicIds) query.clinicIds = { $in: filter.clinicIds };
   if (filter.userIds) query.userId = { $in: filter.userIds };
 
   if (filter.minFee !== undefined || filter.maxFee !== undefined) {
@@ -158,3 +160,92 @@ export const updateDoctorReview = async (
   if (result.matchedCount === 0) return null;
   return findDoctorById(id);
 };
+
+
+export interface FeaturedDoctorRecord {
+  _id: ObjectId;
+  userId: ObjectId;
+  name: string;
+  departmentId: ObjectId;
+  clinicIds: ObjectId[];
+  qualifications: string[];
+  experienceYears: number;
+  consultationFee: number;
+  bio: string;
+  rating: number;
+  reviewCount: number;
+  createdAt: Date;
+}
+
+export const listFeaturedDoctors = async (
+  limit = 8
+): Promise<FeaturedDoctorRecord[]> =>
+  getDoctorsCollection()
+    .aggregate<FeaturedDoctorRecord>([
+      { $match: { verificationStatus: "APPROVED" } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "userId",
+          foreignField: "_id",
+          as: "user",
+        },
+      },
+      { $unwind: "$user" },
+      {
+        $match: {
+          "user.role": "DOCTOR",
+          "user.accountStatus": "ACTIVE",
+        },
+      },
+      {
+        $lookup: {
+          from: "reviews",
+          let: { currentDoctorId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ["$doctorId", "$$currentDoctorId"] },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                rating: { $avg: "$rating" },
+                reviewCount: { $sum: 1 },
+              },
+            },
+          ],
+          as: "reviewSummary",
+        },
+      },
+      {
+        $addFields: {
+          rating: {
+            $ifNull: [{ $arrayElemAt: ["$reviewSummary.rating", 0] }, 0],
+          },
+          reviewCount: {
+            $ifNull: [{ $arrayElemAt: ["$reviewSummary.reviewCount", 0] }, 0],
+          },
+        },
+      },
+      { $sort: { rating: -1, reviewCount: -1, createdAt: -1 } },
+      { $limit: limit },
+      {
+        $project: {
+          _id: 1,
+          userId: 1,
+          name: "$user.name",
+          departmentId: 1,
+          clinicIds: 1,
+          qualifications: 1,
+          experienceYears: 1,
+          consultationFee: 1,
+          bio: 1,
+          rating: { $round: ["$rating", 2] },
+          reviewCount: 1,
+          createdAt: 1,
+        },
+      },
+    ])
+    .toArray();
