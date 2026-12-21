@@ -24,6 +24,18 @@ export const ensurePaymentIndexes = async (): Promise<void> => {
     { patientId: 1, createdAt: -1 },
     { name: "payments_patient_created" }
   );
+  await collection().createIndex(
+    { gatewayTransactionId: 1 },
+    {
+      unique: true,
+      partialFilterExpression: { gatewayTransactionId: { $type: "string" } },
+      name: "payments_gateway_transaction_unique",
+    }
+  );
+  await collection().createIndex(
+    { status: 1, createdAt: -1 },
+    { name: "payments_status_created" }
+  );
 };
 
 export const insertPayment = async (
@@ -201,3 +213,118 @@ export const updatePaymentStatus = async (
 
   return result.modifiedCount === 1;
 };
+
+
+export const findPaymentByGatewayTransactionId = (
+  transactionId: string
+): Promise<PaymentDocument | null> =>
+  collection().findOne({ gatewayTransactionId: transactionId, gateway: "SSLCOMMERZ" });
+
+export const prepareSslCommerzPaymentForRetry = async (
+  paymentId: ObjectId,
+  expectedUpdatedAt: Date,
+  transactionId: string
+): Promise<boolean> => {
+  const result = await collection().updateOne(
+    {
+      _id: paymentId,
+      status: "FAILED",
+      updatedAt: expectedUpdatedAt,
+    },
+    {
+      $set: {
+        status: "PENDING",
+        gateway: "SSLCOMMERZ",
+        gatewayTransactionId: transactionId,
+        gatewaySessionKey: null,
+        gatewayValidationId: null,
+        bankTransactionId: null,
+        paidAt: null,
+        updatedAt: new Date(),
+      },
+    }
+  );
+  return result.modifiedCount === 1;
+};
+
+export const updateSslCommerzSession = async (
+  paymentId: ObjectId,
+  transactionId: string,
+  sessionKey: string
+): Promise<boolean> => {
+  const result = await collection().updateOne(
+    {
+      _id: paymentId,
+      gateway: "SSLCOMMERZ",
+      gatewayTransactionId: transactionId,
+      status: "PENDING",
+    },
+    {
+      $set: {
+        gatewaySessionKey: sessionKey,
+        updatedAt: new Date(),
+      },
+    }
+  );
+  return result.matchedCount === 1;
+};
+
+export const updateSslCommerzPaymentStatus = async (
+  transactionId: string,
+  result: {
+    status: "SUCCEEDED" | "FAILED";
+    validationId?: string;
+    bankTransactionId?: string;
+    cardType?: string;
+  }
+): Promise<boolean> => {
+  const allowedStatuses: PaymentStatus[] =
+    result.status === "SUCCEEDED" ? ["PENDING", "FAILED"] : ["PENDING"];
+
+  const response = await collection().updateOne(
+    {
+      gateway: "SSLCOMMERZ",
+      gatewayTransactionId: transactionId,
+      status: { $in: allowedStatuses },
+    },
+    {
+      $set: {
+        status: result.status,
+        ...(result.validationId ? { gatewayValidationId: result.validationId } : {}),
+        ...(result.bankTransactionId ? { bankTransactionId: result.bankTransactionId } : {}),
+        ...(result.cardType ? { cardType: result.cardType } : {}),
+        paidAt: result.status === "SUCCEEDED" ? new Date() : null,
+        updatedAt: new Date(),
+      },
+    }
+  );
+  return response.modifiedCount === 1;
+};
+
+export const listPaymentsForPatient = (
+  patientId: ObjectId,
+  pagination: { skip: number; limit: number }
+): Promise<PaymentDocument[]> =>
+  collection()
+    .find({ patientId })
+    .sort({ createdAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit)
+    .toArray();
+
+export const countPaymentsForPatient = (patientId: ObjectId): Promise<number> =>
+  collection().countDocuments({ patientId });
+
+export const listPaymentsForAdmin = (
+  pagination: { skip: number; limit: number },
+  status?: PaymentStatus
+): Promise<PaymentDocument[]> =>
+  collection()
+    .find(status ? { status } : {})
+    .sort({ createdAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit)
+    .toArray();
+
+export const countPaymentsForAdmin = (status?: PaymentStatus): Promise<number> =>
+  collection().countDocuments(status ? { status } : {});
