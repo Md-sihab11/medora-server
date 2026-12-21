@@ -10,7 +10,7 @@ import {
 import { toPublicDepartment } from "./department.types.js";
 
 export const getDepartments = asyncHandler(async (_req: Request, res: Response) => {
-  const departments = await listDepartments();
+  const departments = await listDepartments(true);
   sendResponse(res, 200, { success: true, message: "Departments retrieved", data: departments.map(toPublicDepartment) });
 });
 

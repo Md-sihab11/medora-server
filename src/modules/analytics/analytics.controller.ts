@@ -49,15 +49,15 @@ const getDateRange = (req: Request): {
     const from = new Date(fromValue);
     const to = new Date(toValue);
 
-    if (
-      Number.isNaN(from.getTime()) ||
-      Number.isNaN(to.getTime()) ||
-      from >= to
-    ) {
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
       throw new AppError(400, "Invalid date range");
     }
 
     to.setHours(23, 59, 59, 999);
+
+    if (from >= to) {
+      throw new AppError(400, "Invalid date range");
+    }
 
     return { from, to, period: "custom" };
   }
