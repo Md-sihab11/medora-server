@@ -78,7 +78,8 @@ export const bookAppointment = asyncHandler(
             startAt: slot.startAt,
             endAt: slot.endAt,
             reason: req.body.reason as string,
-            consultationFee: doctor.consultationFee,
+            consultationFee: slot.consultationFee ?? doctor.consultationFee,
+            consultationMode: slot.consultationMode ?? "IN_PERSON",
             status: "BOOKED",
             paymentStatus: "NOT_INTEGRATED",
             createdAt: now,
@@ -139,6 +140,7 @@ export const getMyAppointments = asyncHandler(
         endAt: appointment.endAt,
         reason: appointment.reason,
         consultationFee: appointment.consultationFee,
+        consultationMode: appointment.consultationMode ?? "IN_PERSON",
         status: appointment.status,
         paymentStatus: appointment.paymentStatus,
         createdAt: appointment.createdAt,
@@ -162,7 +164,7 @@ export const changeAppointmentStatus = asyncHandler(
     }
 
     const status = (req.body as {
-      status: "COMPLETED" | "CANCELLED";
+      status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
     }).status;
     const doctor = req.currentUser.role === "DOCTOR"
       ? await ensureApprovedDoctor(req.currentUser.id)
@@ -193,8 +195,14 @@ export const changeAppointmentStatus = asyncHandler(
           throw new AppError(403, "You cannot update this appointment");
         }
 
-        if (appointment.status !== "BOOKED") {
-          throw new AppError(409, "Only booked appointments can be updated");
+        if (
+          (status === "CANCELLED" || status === "IN_PROGRESS") &&
+          appointment.status !== "BOOKED"
+        ) {
+          throw new AppError(409, "Only booked appointments can be cancelled or started");
+        }
+        if (status === "COMPLETED" && appointment.status !== "IN_PROGRESS") {
+          throw new AppError(409, "Only in-progress consultations can be completed");
         }
 
         if (status === "CANCELLED") {
@@ -209,19 +217,31 @@ export const changeAppointmentStatus = asyncHandler(
           }
         }
 
-        if (status === "COMPLETED" && !doctor) {
-          throw new AppError(403, "Only the assigned doctor can complete an appointment");
+        if (status !== "CANCELLED" && !doctor) {
+          throw new AppError(403, "Only the assigned doctor can update consultation progress");
         }
 
-        if (status === "COMPLETED" && appointment.paymentStatus === "PENDING") {
-          throw new AppError(409, "The appointment cannot be completed while payment is pending");
-        }
         if (
-          status === "COMPLETED" &&
-          env.STRIPE_SECRET_KEY &&
+          (status === "IN_PROGRESS" || status === "COMPLETED") &&
+          appointment.paymentStatus === "PENDING"
+        ) {
+          throw new AppError(409, "Consultation cannot progress while payment is pending");
+        }
+
+        const paymentsEnabled = Boolean(
+          env.STRIPE_SECRET_KEY ||
+          (env.SSLCOMMERZ_STORE_ID && env.SSLCOMMERZ_STORE_PASSWORD)
+        );
+        if (
+          (status === "IN_PROGRESS" || status === "COMPLETED") &&
+          paymentsEnabled &&
           appointment.paymentStatus !== "PAID"
         ) {
-          throw new AppError(409, "A successful payment is required before completing this appointment");
+          throw new AppError(409, "A successful payment is required before consultation can progress");
+        }
+
+        if (doctor && status === "IN_PROGRESS" && appointment.startAt > new Date()) {
+          throw new AppError(409, "A consultation can start only at or after its scheduled start time");
         }
 
         if (doctor && status === "COMPLETED" && appointment.endAt > new Date()) {
