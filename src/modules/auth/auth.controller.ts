@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { sendResponse } from "../../lib/api-response.js";
 import { AUTH_COOKIE_NAME, authCookieOptions } from "../../config/security.js";
-import { getCurrentUser, loginUser, registerPatient } from "./auth.service.js";
+import { getCurrentUser, loginUser, registerUser } from "./auth.service.js";
 import type { LoginInput, RegisterInput } from "./auth.schemas.js";
 
 export const register = async (req: Request, res: Response): Promise<void> => {
