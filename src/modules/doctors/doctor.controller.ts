@@ -303,7 +303,7 @@ export const searchDoctors = asyncHandler(
         const user = await findUserById(doctor.userId);
 
         return user
-          ? toPublicDoctor(doctor, user.name)
+          ? toPublicDoctor(doctor, user.name, user.avatarUrl ?? null)
           : null;
       })
     );
