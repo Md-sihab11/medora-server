@@ -102,18 +102,18 @@ The seed command creates the initial Admin account and refuses to overwrite an e
 - Logout and current-user retrieval
 - JWT authentication using HttpOnly cookies
 - Role-based authorization
-- Profile retrieval and updates\n- Patient and doctor avatar URLs
+- Profile retrieval and updates\n- Patient and doctor avatar URLs (HTTPS); doctor avatars cannot be cleared through profile updates
 
 ### Departments and Clinics
 
-- Department management
-- Clinic management
+- Department management with required card images
+- Clinic management with required logo and cover images
 - Active department and clinic discovery
 
 ### Doctor Management
 
-- Doctor applications
-- Admin approval and rejection
+- Doctor applications require a professional profile photo and image-complete department/clinics
+- Admin approval and rejection re-checks the doctor profile photo
 - Doctor profile management
 - Public doctor search
 - Department and clinic filters
