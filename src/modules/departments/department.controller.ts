@@ -22,6 +22,7 @@ export const createDepartment = asyncHandler(async (req: Request, res: Response)
       name: req.body.name as string,
       slug,
       description: (req.body.description as string | undefined) ?? "",
+      imageUrl: (req.body.imageUrl as string | null | undefined) ?? null,
       isActive: true,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -38,7 +39,13 @@ export const createDepartment = asyncHandler(async (req: Request, res: Response)
 export const patchDepartment = asyncHandler(async (req: Request, res: Response) => {
   const departmentId = getRouteParam(req.params.id);
   if (!departmentId || !ObjectId.isValid(departmentId)) throw new AppError(400, "Invalid department id");
-  const changes = req.body as { name?: string; slug?: string; description?: string; isActive?: boolean };
+  const changes = req.body as {
+    name?: string;
+    slug?: string;
+    description?: string;
+    imageUrl?: string | null;
+    isActive?: boolean;
+  };
   if (changes.slug) {
     const existing = await findDepartmentBySlug(changes.slug);
     if (existing && existing._id.toString() !== departmentId) throw new AppError(409, "Department slug already exists");

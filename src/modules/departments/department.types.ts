@@ -5,6 +5,7 @@ export interface DepartmentDocument {
   name: string;
   slug: string;
   description: string;
+  imageUrl?: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -18,6 +19,7 @@ export const toPublicDepartment = (department: DepartmentDocument): PublicDepart
   name: department.name,
   slug: department.slug,
   description: department.description,
+  imageUrl: department.imageUrl ?? null,
   isActive: department.isActive,
   createdAt: department.createdAt,
   updatedAt: department.updatedAt,
