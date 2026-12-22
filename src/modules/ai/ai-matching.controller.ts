@@ -153,11 +153,14 @@ export const matchDoctors = asyncHandler(
         role: "DOCTOR",
         accountStatus: "ACTIVE",
       })
-      .project({ name: 1 })
+      .project({ name: 1, avatarUrl: 1 })
       .toArray();
 
     const userMap = new Map(
-      users.map((user) => [user._id.toString(), user.name])
+      users.map((user) => [
+        user._id.toString(),
+        { name: user.name, avatarUrl: user.avatarUrl ?? null },
+      ])
     );
 
     // Calculate doctor ratings.
@@ -260,7 +263,8 @@ export const matchDoctors = asyncHandler(
         return {
           id: doctorId,
           userId: doctor.userId.toString(),
-          name: userMap.get(doctor.userId.toString()),
+          name: userMap.get(doctor.userId.toString())?.name,
+          avatarUrl: userMap.get(doctor.userId.toString())?.avatarUrl ?? null,
           department: departmentMap.get(
             doctor.departmentId.toString()
           ),
