@@ -58,6 +58,8 @@ import {
   updateSupportTicketSchema,
 } from "../../src/modules/support/support.schemas.js";
 
+import { uploadImageSchema } from "../../src/modules/uploads/upload.schemas.js";
+
 const validObjectId = "507f1f77bcf86cd799439011";
 
 // AUTH
@@ -68,6 +70,7 @@ test("register schema accepts valid registration data", () => {
       name: "Shihab Mazumder",
       email: "shihab@example.com",
       password: "StrongPass123",
+      avatarUrl: "https://i.ibb.co/example/avatar.png",
     }).success,
     true
   );
@@ -188,6 +191,8 @@ test("clinic schema requires a meaningful address", () => {
       address: "12 Main Road",
       city: "Dhaka",
       phone: "+8801000000000",
+      logoUrl: "https://i.ibb.co/example/logo.png",
+      coverImageUrl: "https://i.ibb.co/example/cover.png",
     }).success,
     true
   );
