@@ -24,9 +24,11 @@
 ### Users, Doctors and Discovery
 
 - [x] Patient profile retrieval and updates.
-- [x] Department management.
-- [x] Clinic management.
-- [x] Doctor application and profile.
+- [x] Avatar URLs must use HTTPS and cannot be cleared through profile updates.
+- [x] Department management with required HTTPS card image.
+- [x] Clinic management with required HTTPS logo and cover images.
+- [x] Doctor application and profile; application requires a linked HTTPS profile photo.
+- [x] Doctor approval re-checks the required profile photo.
 - [x] Admin doctor approval/rejection.
 - [x] Approved-doctor guard.
 - [x] Doctor search and filtering.
@@ -165,7 +167,7 @@ Before production verification:
 
 Never commit production secrets or real credentials.
 
-## 7. Final Handoff Criteria
+## 9. Final Handoff Criteria
 
 The backend is ready for final handoff when:
 
