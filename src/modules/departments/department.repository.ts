@@ -37,7 +37,7 @@ export const insertDepartment = async (input: NewDepartment): Promise<Department
 
 export const updateDepartment = async (
   id: ObjectId,
-  changes: Partial<Pick<DepartmentDocument, "name" | "slug" | "description" | "isActive">>
+  changes: Partial<Pick<DepartmentDocument, "name" | "slug" | "description" | "imageUrl" | "isActive">>
 ): Promise<DepartmentDocument | null> => {
   await getDepartmentsCollection().updateOne(
     { _id: id },
