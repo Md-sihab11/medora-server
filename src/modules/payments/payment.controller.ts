@@ -228,8 +228,8 @@ export const createCheckoutSession = asyncHandler(
             patientId: req.currentUser.id,
             attemptId: attemptId,
           },
-          success_url: `${env.CLIENT_URL}/appointments/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-          cancel_url: `${env.CLIENT_URL}/appointments/payment/cancel`,
+          success_url: `${env.CLIENT_URL}/payment/success?appointmentId=${appointmentId.toString()}&session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${env.CLIENT_URL}/payment/cancel?appointmentId=${appointmentId.toString()}`,
         },
         {
           idempotencyKey: `medora-payment-${payment._id.toString()}-${attemptId}`,
