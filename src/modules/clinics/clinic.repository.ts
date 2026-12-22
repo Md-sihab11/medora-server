@@ -34,7 +34,7 @@ export const insertClinic = async (input: NewClinic): Promise<ClinicDocument> =>
 
 export const updateClinic = async (
   id: ObjectId,
-  changes: Partial<Pick<ClinicDocument, "name" | "description" | "address" | "city" | "phone" | "isActive">>
+  changes: Partial<Pick<ClinicDocument, "name" | "description" | "address" | "city" | "phone" | "logoUrl" | "coverImageUrl" | "isActive">>
 ): Promise<ClinicDocument | null> => {
   await getClinicsCollection().updateOne(
     { _id: id },
