@@ -100,6 +100,8 @@ Only the owning doctor can manage their slots. Slot creation and updates validat
 
 Booking uses a server-controlled slot reference. The backend validates availability, ownership and appointment rules.
 
+`GET /api/appointments/me` returns each appointment with its existing fields plus `patient: { id, name, avatarUrl }` (or `null` if the linked user record is unavailable). The patient object contains only the public profile fields needed for appointment cards.
+
 Supported status updates are `COMPLETED` and `CANCELLED`, subject to ownership and payment rules.
 
 ## 8. Payments
@@ -130,6 +132,8 @@ See [Payment Flow](PAYMENT_FLOW.md).
 | GET | `/api/reviews/doctor/:doctorId` | Public | View doctor reviews |
 
 Prescription and review creation enforce appointment ownership and eligibility rules.
+
+`GET /api/reviews/doctor/:doctorId` returns the aggregate `rating` and each review's `id`, `rating`, `comment`, `createdAt`, and `reviewer: { id, name, avatarUrl }` (or `null` if the linked user record is unavailable).
 
 ## 10. AI Assistant
 
