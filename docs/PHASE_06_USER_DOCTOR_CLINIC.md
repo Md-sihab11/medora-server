@@ -24,6 +24,7 @@ Do not begin the next sub-feature until the current one has been implemented and
 
 - Authenticated users may read their own public account profile.
 - A user may update their own display name and other explicitly allowed non-sensitive profile fields only.
+- A user may update their own `avatarUrl` using an HTTPS URL returned by the authenticated ImgBB upload endpoint.
 - A user must not update their own email, role, account status, password hash, email verification state or timestamps through the general profile endpoint.
 - Validate request bodies with Zod and reject unknown fields.
 - Never return password hashes or internal authentication data.
@@ -37,11 +38,14 @@ Fields:
 - `name: string`
 - `slug: string` (normalized, unique)
 - `description: string`
+- `imageUrl: string | null` (optional department card image)
 - `isActive: boolean`
 - `createdAt: Date`
 - `updatedAt: Date`
 
 Rules:
+- Department image URLs must use HTTPS and should be sourced from the authenticated image upload endpoint.
+- Public department responses include `imageUrl`.
 - Public users may list active departments.
 - Only Admin may create, update or deactivate departments.
 - Department slugs must be unique.
@@ -58,6 +62,8 @@ Fields:
 - `address: string`
 - `city: string`
 - `phone: string`
+- `logoUrl: string | null` (optional)
+- `coverImageUrl: string | null` (optional)
 - `isActive: boolean`
 - `createdBy: ObjectId`
 - `createdAt: Date`
@@ -97,7 +103,8 @@ Rules:
 - Approval/rejection must record reviewer, timestamp and optional private note.
 - Rejected applications cannot use doctor-only operational routes. Resubmission policy will be defined before adding a resubmission endpoint.
 - Future doctor-only routes must require role DOCTOR and a doctor profile with verificationStatus APPROVED.
-- Public doctor data must never expose licenseNumber or verificationNote.
+- Public doctor data includes the linked user's `avatarUrl` and must never expose licenseNumber or verificationNote.
+- Doctor images are stored once on the linked user document, not duplicated on the doctor document.
 
 ## 6. Authorization and privacy
 
