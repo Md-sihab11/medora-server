@@ -7,6 +7,7 @@ import { getRouteParam } from "../../lib/helpers.js";
 import { ensureApprovedDoctor } from "../doctors/doctor.service.js";
 import { getSlotsCollection } from "../availability/availability.repository.js";
 import { findDoctorById } from "../doctors/doctor.repository.js";
+import { getUsersCollection } from "../users/user.repository.js";
 import {
   findAppointmentById,
   insertAppointment,
@@ -106,23 +107,54 @@ export const getMyAppointments = asyncHandler(
           )
         : await listPatientAppointments(patientId);
 
+    const patientIds = [...new Map(
+      records.map((appointment) => [
+        appointment.patientId.toString(),
+        appointment.patientId,
+      ])
+    ).values()];
+
+    const patients = patientIds.length
+      ? await getUsersCollection()
+          .find(
+            { _id: { $in: patientIds } },
+            { projection: { name: 1, avatarUrl: 1 } }
+          )
+          .toArray()
+      : [];
+
+    const patientsById = new Map(
+      patients.map((patient) => [patient._id.toString(), patient])
+    );
+
     sendResponse(res, 200, {
       success: true,
       message: "Appointments retrieved successfully",
-      data: records.map((appointment) => ({
-        id: appointment._id.toString(),
-        doctorId: appointment.doctorId.toString(),
-        patientId: appointment.patientId.toString(),
-        slotId: appointment.slotId.toString(),
-        clinicId: appointment.clinicId.toString(),
-        startAt: appointment.startAt,
-        endAt: appointment.endAt,
-        reason: appointment.reason,
-        consultationFee: appointment.consultationFee,
-        status: appointment.status,
-        paymentStatus: appointment.paymentStatus,
-        createdAt: appointment.createdAt,
-      })),
+      data: records.map((appointment) => {
+        const patient = patientsById.get(appointment.patientId.toString());
+
+        return {
+          id: appointment._id.toString(),
+          doctorId: appointment.doctorId.toString(),
+          patientId: appointment.patientId.toString(),
+          patient: patient
+            ? {
+                id: patient._id.toString(),
+                name: patient.name,
+                avatarUrl: patient.avatarUrl ?? null,
+              }
+            : null,
+          slotId: appointment.slotId.toString(),
+          clinicId: appointment.clinicId.toString(),
+          startAt: appointment.startAt,
+          endAt: appointment.endAt,
+          reason: appointment.reason,
+          consultationFee: appointment.consultationFee,
+          status: appointment.status,
+          paymentStatus: appointment.paymentStatus,
+          createdAt: appointment.createdAt,
+        };
+      }),
     });
   }
 );
