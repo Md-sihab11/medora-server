@@ -153,8 +153,18 @@ test("department schema accepts valid slug and rejects unknown trusted fields", 
       name: "Cardiology",
       slug: "cardiology",
       description: "",
+      imageUrl: "https://i.ibb.co/example/cardiology.png",
     }).success,
     true
+  );
+
+  assert.equal(
+    createDepartmentSchema.safeParse({
+      name: "Cardiology",
+      slug: "cardiology",
+      imageUrl: "http://example.com/cardiology.png",
+    }).success,
+    false
   );
 
   assert.equal(
@@ -176,6 +186,13 @@ test("department update requires at least one allowed field", () => {
   assert.equal(
     updateDepartmentSchema.safeParse({
       isActive: false,
+    }).success,
+    true
+  );
+
+  assert.equal(
+    updateDepartmentSchema.safeParse({
+      imageUrl: "https://i.ibb.co/example/updated-cardiology.png",
     }).success,
     true
   );
