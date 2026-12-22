@@ -9,6 +9,7 @@ import { getRouteParam } from "../../lib/helpers.js";
 
 import {
   findDoctorByUserId,
+  findDoctorById,
   listApprovedDoctors,
   listPendingDoctors,
   countApprovedDoctors,
@@ -321,6 +322,35 @@ export const searchDoctors = asyncHandler(
         total,
         pages: Math.ceil(total / limit),
       },
+    });
+  }
+);
+
+
+export const getDoctorById = asyncHandler(
+  async (req: Request, res: Response) => {
+    const doctorId = getRouteParam(req.params.id);
+
+    if (!doctorId || !ObjectId.isValid(doctorId)) {
+      throw new AppError(400, "Invalid doctor id");
+    }
+
+    const doctor = await findDoctorById(new ObjectId(doctorId));
+
+    if (!doctor || doctor.verificationStatus !== "APPROVED") {
+      throw new AppError(404, "Doctor not found");
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    if (!user || user.role !== "DOCTOR" || user.accountStatus !== "ACTIVE") {
+      throw new AppError(404, "Doctor not found");
+    }
+
+    sendResponse(res, 200, {
+      success: true,
+      message: "Doctor profile retrieved",
+      data: toPublicDoctor(doctor, user.name, user.avatarUrl ?? null),
     });
   }
 );
