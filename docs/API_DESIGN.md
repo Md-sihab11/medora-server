@@ -153,6 +153,8 @@ Doctor slot management is restricted to the owning doctor.
 
 Booking requires an available server-side slot reference.
 
+`GET /api/appointments/me` includes `patient: { id, name, avatarUrl }` for appointment cards; the value is `null` only when the referenced user record cannot be found.
+
 Appointment status updates are restricted by ownership and business rules. Supported updates include completion and cancellation, subject to payment restrictions.
 
 ### Payments
@@ -186,6 +188,8 @@ Prescription creation is subject to appointment eligibility and ownership checks
 | GET | `/api/reviews/doctor/:doctorId` | Public |
 
 Review creation is restricted to eligible completed appointments.
+
+The public doctor-reviews response includes a `reviewer` object containing only `id`, `name` and `avatarUrl`; it is `null` when the linked user record is unavailable.
 
 ### AI Assistant
 
