@@ -557,3 +557,4 @@ test("support ticket update rejects unsupported status and unknown fields", () =
     false
   );
 });
+\n\n// IMAGE UPLOADS\n\ntest("ImgBB upload schema accepts supported image payload metadata", () => {\n  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", fileName: "clinic.png" }).success, true);\n  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/svg+xml" }).success, false);\n  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", extra: true }).success, false);\n});\n
