@@ -22,6 +22,7 @@ import { adminRoutes } from "./modules/admin/index.js";
 import { analyticsRoutes } from "./modules/analytics/index.js";
 import { paymentRoutes } from "./modules/payments/index.js";
 import { supportRoutes } from "./modules/support/index.js";
+import { uploadRoutes } from "./modules/uploads/index.js";
 
 const app = express();
 
@@ -40,7 +41,7 @@ app.use(
   "/api/payments/webhook",
   express.raw({ type: "application/json", limit: "1mb" })
 );
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 
@@ -59,6 +60,7 @@ app.get(
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/uploads", uploadRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/clinics", clinicRoutes);
 app.use("/api/doctors", doctorRoutes);
