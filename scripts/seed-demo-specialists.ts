@@ -265,9 +265,10 @@ async function main() {
         reviewedBy: admin?._id ?? null,
       };
 
+      const { _id: _doctorId, ...doctorFields } = doctorDoc;
       await doctors.updateOne(
         { userId: user._id },
-        { $set: doctorDoc, $setOnInsert: { _id: doctorId } },
+        { $set: doctorFields, $setOnInsert: { _id: doctorId } },
         { upsert: true }
       );
 
