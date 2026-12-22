@@ -1,5 +1,9 @@
-
 import { z } from "zod";
+
+const avatarUrl = z.string().url("Please provide a valid avatar URL").refine(
+  (value) => value.startsWith("https://"),
+  "Avatar URL must use HTTPS"
+);
 
 export const updateMyProfileSchema = z
   .object({
@@ -26,11 +30,7 @@ export const updateMyProfileSchema = z
       .nullable()
       .optional(),
 
-    avatarUrl: z
-      .string()
-      .url("Please provide a valid avatar URL")
-      .nullable()
-      .optional(),
+    avatarUrl: avatarUrl.optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
