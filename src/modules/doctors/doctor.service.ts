@@ -12,14 +12,14 @@ export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Pr
   const existing = await findDoctorByUserId(userObjectId);
   if (existing) throw new AppError(409, "A doctor application already exists for this account");
   const departmentId = new ObjectId(input.departmentId);
-  const department = await getDepartmentsCollection().findOne({ _id: departmentId, isActive: true, imageUrl: { $type: "string", $ne: "" } });
+  const department = await getDepartmentsCollection().findOne({ _id: departmentId, isActive: true, imageUrl: { $regex: "^https://" } });
   if (!department) throw new AppError(400, "Selected department is unavailable or missing its required card image");
   const clinicIds = input.clinicIds.map((id) => new ObjectId(id));
   const clinics = await getClinicsCollection().find({
     _id: { $in: clinicIds },
     isActive: true,
-    logoUrl: { $type: "string", $ne: "" },
-    coverImageUrl: { $type: "string", $ne: "" },
+    logoUrl: { $regex: "^https://" },
+    coverImageUrl: { $regex: "^https://" },
   }).toArray();
   if (clinics.length !== clinicIds.length) throw new AppError(400, "One or more selected clinics are unavailable or missing required card images");
   const user = await getUsersCollection().findOne({ _id: userObjectId });
