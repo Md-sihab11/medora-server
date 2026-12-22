@@ -72,7 +72,8 @@ npm test
 
 | Variable | Description |
 |---|---|
-| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |\n| `IMGBB_API_KEY` | Enables authenticated image uploads to ImgBB |
+| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |
+| `IMGBB_API_KEY` | Enables authenticated image uploads to ImgBB |
 | `STRIPE_SECRET_KEY` | Stripe secret API key |
 | `STRIPE_PUBLISHABLE_KEY` | Optional Stripe publishable key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
@@ -102,25 +103,33 @@ The seed command creates the initial Admin account and refuses to overwrite an e
 - Logout and current-user retrieval
 - JWT authentication using HttpOnly cookies
 - Role-based authorization
-- Profile retrieval and updates\n- Patient and doctor avatar URLs
+- Profile retrieval and updates
+- Patient and doctor avatar URLs (HTTPS); doctor avatars cannot be cleared through profile updates
 
 ### Departments and Clinics
 
-- Department management
-- Clinic management
+- Department management with required card images
+- Clinic management with required logo and cover images
 - Active department and clinic discovery
 
 ### Doctor Management
 
-- Doctor applications
-- Admin approval and rejection
+- Doctor applications require a professional profile photo and image-complete department/clinics
+- Admin approval and rejection re-checks the doctor profile photo
 - Doctor profile management
 - Public doctor search
 - Department and clinic filters
 - City, consultation fee and experience filters
 - Sorting and pagination
 
-### Image Uploads\n\n- Authenticated image upload endpoint backed by ImgBB\n- JPEG, PNG, WebP and GIF validation\n- 5 MB upload limit\n- Returns original and thumbnail image URLs\n\n### Availability and Appointments
+### Image Uploads
+
+- Authenticated image upload endpoint backed by ImgBB
+- JPEG, PNG, WebP and GIF validation
+- 5 MB upload limit
+- Returns original and thumbnail image URLs
+
+### Availability and Appointments
 
 - Doctor availability management
 - Slot creation, update and deletion

@@ -11,7 +11,10 @@ import { toPublicDepartment } from "./department.types.js";
 
 export const getDepartments = asyncHandler(async (_req: Request, res: Response) => {
   const departments = await listDepartments(true);
-  sendResponse(res, 200, { success: true, message: "Departments retrieved", data: departments.map(toPublicDepartment) });
+  const cardReadyDepartments = departments.filter(
+    (department) => department.imageUrl?.startsWith("https://")
+  );
+  sendResponse(res, 200, { success: true, message: "Departments retrieved", data: cardReadyDepartments.map(toPublicDepartment) });
 });
 
 export const createDepartment = asyncHandler(async (req: Request, res: Response) => {
@@ -22,7 +25,7 @@ export const createDepartment = asyncHandler(async (req: Request, res: Response)
       name: req.body.name as string,
       slug,
       description: (req.body.description as string | undefined) ?? "",
-      imageUrl: (req.body.imageUrl as string | null | undefined) ?? null,
+      imageUrl: req.body.imageUrl as string,
       isActive: true,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -43,7 +46,7 @@ export const patchDepartment = asyncHandler(async (req: Request, res: Response) 
     name?: string;
     slug?: string;
     description?: string;
-    imageUrl?: string | null;
+    imageUrl?: string;
     isActive?: boolean;
   };
   if (changes.slug) {

@@ -25,7 +25,15 @@ All API responses use a standard success/error response structure. Authenticatio
 
 Registration assigns the PATIENT role server-side. Clients cannot assign their own role or account status.
 
-## 3. Image Uploads\n\n| Method | Endpoint | Access | Purpose |\n|---|---|---|---|\n| POST | `/api/uploads/image` | Authenticated | Upload a JPEG, PNG, WebP or GIF image to ImgBB |\n\nSend `imageBase64`, `mimeType` and optional `fileName` as JSON. Images are limited to 5 MB. The response returns `imageUrl`, `displayUrl` and `thumbnailUrl`. Save the returned `imageUrl` in the relevant profile or clinic field. Configure `IMGBB_API_KEY` on the server.\n\n## 4. Departments and Clinics
+## 3. Image Uploads
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/uploads/image` | Authenticated | Upload a JPEG, PNG, WebP or GIF image to ImgBB |
+
+Send `imageBase64`, `mimeType` and optional `fileName` as JSON. Images are limited to 5 MB. The response returns `imageUrl`, `displayUrl` and `thumbnailUrl`. Save the returned `imageUrl` in the relevant profile or clinic field. Configure `IMGBB_API_KEY` on the server.
+
+## 4. Departments and Clinics
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -34,7 +42,9 @@ Registration assigns the PATIENT role server-side. Clients cannot assign their o
 | PATCH | `/api/departments/:id` | Admin | Update department |
 | GET | `/api/clinics` | Public | List clinics |
 | POST | `/api/clinics` | Admin | Create clinic |
-| PATCH | `/api/clinics/:id` | Admin | Update clinic |\n\nClinic create/update accepts optional `logoUrl` and `coverImageUrl` HTTPS URLs. Public clinic responses include both fields. Patient and doctor profile images use `avatarUrl`; registration and profile update accept this URL. Doctor search responses include `avatarUrl` from the linked user profile.
+| PATCH | `/api/clinics/:id` | Admin | Update clinic |
+
+Clinic creation requires HTTPS `logoUrl` and `coverImageUrl`; updates may replace them but cannot clear them. Department creation requires HTTPS `imageUrl`; updates may replace it but cannot clear it. Doctor applications require an HTTPS `avatarUrl` on the linked user, and admin approval checks it again. Profile updates cannot clear an avatar. Doctor search responses include `avatarUrl` from the linked user profile.
 
 ## 5. Doctors
 

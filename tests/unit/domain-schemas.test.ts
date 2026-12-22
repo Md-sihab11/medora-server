@@ -24,6 +24,7 @@ import {
 
 import {
   createClinicSchema,
+  updateClinicSchema,
 } from "../../src/modules/clinics/clinic.schemas.js";
 
 import {
@@ -129,11 +130,10 @@ test("profile update accepts valid editable fields", () => {
   );
 });
 
-test("profile update requires at least one field", () => {
-  assert.equal(
-    updateMyProfileSchema.safeParse({}).success,
-    false
-  );
+test("profile update requires a field and does not allow removing an avatar", () => {
+  assert.equal(updateMyProfileSchema.safeParse({}).success, false);
+  assert.equal(updateMyProfileSchema.safeParse({ avatarUrl: null }).success, false);
+  assert.equal(updateMyProfileSchema.safeParse({ avatarUrl: "http://example.com/avatar.png" }).success, false);
 });
 
 test("profile update rejects protected or unknown fields", () => {
@@ -175,6 +175,13 @@ test("department schema accepts valid slug and rejects unknown trusted fields", 
     }).success,
     false
   );
+});
+
+test("department card image is required on creation and cannot be cleared", () => {
+  assert.equal(createDepartmentSchema.safeParse({
+    name: "Cardiology", slug: "cardiology", description: ""
+  }).success, false);
+  assert.equal(updateDepartmentSchema.safeParse({ imageUrl: null }).success, false);
 });
 
 test("department update requires at least one allowed field", () => {
@@ -223,6 +230,12 @@ test("clinic schema requires a meaningful address", () => {
     }).success,
     false
   );
+  assert.equal(createClinicSchema.safeParse({
+    name: "Central Clinic", description: "", address: "12 Main Road",
+    city: "Dhaka", phone: "+8801000000000"
+  }).success, false);
+  assert.equal(updateClinicSchema.safeParse({ logoUrl: null }).success, false);
+  assert.equal(updateClinicSchema.safeParse({ coverImageUrl: null }).success, false);
 });
 
 // DOCTOR

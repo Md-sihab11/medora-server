@@ -2,7 +2,7 @@
 
 **Project:** Medora Healthcare Platform  
 **Repository:** `Md-sihab11/medora-server`  
-**Updated:** 2026-12-21
+**Updated:** 2026-12-22
 
 ## 1. Implemented Backend Code
 
@@ -24,9 +24,11 @@
 ### Users, Doctors and Discovery
 
 - [x] Patient profile retrieval and updates.
-- [x] Department management.
-- [x] Clinic management.
-- [x] Doctor application and profile.
+- [x] Avatar URLs must use HTTPS and cannot be cleared through profile updates.
+- [x] Department management with required HTTPS card image.
+- [x] Clinic management with required HTTPS logo and cover images.
+- [x] Doctor application and profile; application requires a linked HTTPS profile photo.
+- [x] Doctor approval re-checks the required profile photo.
 - [x] Admin doctor approval/rejection.
 - [x] Approved-doctor guard.
 - [x] Doctor search and filtering.
@@ -122,7 +124,15 @@ The following checks remain separate from the schema test result:
 - [ ] AI provider-key verification.
 - [ ] Medical-data privacy review.
 
-## 4. Known Limitations
+## 4. Required Card Image Rules
+
+- Clinic creation requires both `logoUrl` and `coverImageUrl`.
+- Department creation requires `imageUrl`.
+- Doctor applications require the linked user's `avatarUrl`; admin approval verifies it again.
+- Image URLs must use HTTPS and existing card images cannot be cleared through update APIs.
+- Existing MongoDB records are not automatically backfilled. Add images to existing records before treating every existing card as compliant.
+
+## 5. Known Limitations
 
 - Email verification is not implemented.
 - Password reset is not implemented.
@@ -138,7 +148,7 @@ The following checks remain separate from the schema test result:
 
 Availability locking protects the current create/update workflows. Live multi-instance behavior still requires verification. Slot deletion is not protected by the same lock.
 
-## 5. Payment Limitations
+## 6. Payment Limitations
 
 - Stripe Checkout requires valid provider credentials.
 - Live merchant eligibility and settlement support must be confirmed.
@@ -148,7 +158,7 @@ Availability locking protects the current create/update workflows. Live multi-in
 
 See [Payment Flow](PAYMENT_FLOW.md).
 
-## 6. Deployment Checklist
+## 7. Deployment Checklist
 
 Before production verification:
 
@@ -165,7 +175,7 @@ Before production verification:
 
 Never commit production secrets or real credentials.
 
-## 7. Final Handoff Criteria
+## 8. Final Handoff Criteria
 
 The backend is ready for final handoff when:
 

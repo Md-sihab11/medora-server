@@ -9,7 +9,10 @@ import { toPublicClinic } from "./clinic.types.js";
 
 export const getClinics = asyncHandler(async (_req: Request, res: Response) => {
   const clinics = await listClinics(true);
-  sendResponse(res, 200, { success: true, message: "Clinics retrieved", data: clinics.map(toPublicClinic) });
+  const cardReadyClinics = clinics.filter(
+    (clinic) => clinic.logoUrl?.startsWith("https://") && clinic.coverImageUrl?.startsWith("https://")
+  );
+  sendResponse(res, 200, { success: true, message: "Clinics retrieved", data: cardReadyClinics.map(toPublicClinic) });
 });
 
 export const createClinic = asyncHandler(async (req: Request, res: Response) => {
@@ -21,8 +24,8 @@ export const createClinic = asyncHandler(async (req: Request, res: Response) => 
     address: req.body.address as string,
     city: req.body.city as string,
     phone: req.body.phone as string,
-    logoUrl: (req.body.logoUrl as string | null | undefined) ?? null,
-    coverImageUrl: (req.body.coverImageUrl as string | null | undefined) ?? null,
+    logoUrl: req.body.logoUrl as string,
+    coverImageUrl: req.body.coverImageUrl as string,
     isActive: true,
     createdBy: new ObjectId(req.currentUser.id),
     createdAt: now,
@@ -36,7 +39,7 @@ export const patchClinic = asyncHandler(async (req: Request, res: Response) => {
   if (!clinicId || !ObjectId.isValid(clinicId)) throw new AppError(400, "Invalid clinic id");
   const clinic = await updateClinic(
     new ObjectId(clinicId),
-    req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; logoUrl?: string | null; coverImageUrl?: string | null; isActive?: boolean }
+    req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; logoUrl?: string; coverImageUrl?: string; isActive?: boolean }
   );
   if (!clinic) throw new AppError(404, "Clinic not found");
   sendResponse(res, 200, { success: true, message: "Clinic updated", data: toPublicClinic(clinic) });
