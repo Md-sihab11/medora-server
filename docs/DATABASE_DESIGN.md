@@ -51,7 +51,7 @@ The `users` collection stores shared account information.
 | `updatedAt` | Date | Last update |
 | `lastLoginAt` | Date/null | Last successful login |
 
-Profile fields may include phone, bio and avatar URL.
+Profile fields may include phone, bio and avatar URL. The `avatarUrl` is the shared profile image for Patient, Doctor and Admin accounts. Doctor cards obtain their image from the linked user's `avatarUrl`; do not duplicate the image on the doctor document.
 
 Never expose `passwordHash` through API responses.
 
@@ -83,6 +83,7 @@ Typical data includes:
 - Name
 - Slug
 - Description
+- Optional `imageUrl` for department card artwork
 - Active status
 - Creation and update timestamps
 
@@ -93,8 +94,11 @@ Stores clinic information, including:
 - Address
 - City
 - Contact information
+- Optional `logoUrl` and `coverImageUrl`
 - Active status
 - Creation and update timestamps
+
+The upload endpoint stores images with ImgBB and returns HTTPS URLs. Save those URLs in the relevant user, department or clinic image fields. Slots, appointments, payments, prescriptions, reviews and support tickets do not need independent image fields in the current MVP.
 
 Only authorized Admin operations should create or modify these records.
 
