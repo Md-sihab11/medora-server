@@ -74,6 +74,7 @@ export const getMyDoctorProfile = asyncHandler(
     if (!doctor) {
       throw new AppError(404, "Doctor profile not found");
     }
+    const user = await findUserById(new ObjectId(req.currentUser.id));
 
     sendResponse(res, 200, {
       success: true,
@@ -81,6 +82,7 @@ export const getMyDoctorProfile = asyncHandler(
       data: {
         id: doctor._id.toString(),
         verificationStatus: doctor.verificationStatus,
+        avatarUrl: user?.avatarUrl ?? null,
         departmentId: doctor.departmentId.toString(),
         clinicIds: doctor.clinicIds.map((id) => id.toString()),
         qualifications: doctor.qualifications,
@@ -105,6 +107,7 @@ export const getPendingDoctors = asyncHandler(
         return {
           id: doctor._id.toString(),
           name: user?.name ?? "Unknown",
+          avatarUrl: user?.avatarUrl ?? null,
           email: user?.email ?? null,
           departmentId: doctor.departmentId.toString(),
           clinicIds: doctor.clinicIds.map((id) => id.toString()),
