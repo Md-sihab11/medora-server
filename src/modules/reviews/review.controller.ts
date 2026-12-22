@@ -6,6 +6,7 @@ import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
 import { findAppointmentById } from "../appointments/appointment.repository.js";
 import { findDoctorById } from "../doctors/doctor.repository.js";
+import { getUsersCollection } from "../users/user.repository.js";
 import { getDoctorRating, insertReview, listDoctorReviews } from "./review.repository.js";
 
 export const createReview = asyncHandler(async (req: Request, res: Response) => {
@@ -30,6 +31,53 @@ export const getDoctorReviews = asyncHandler(async (req: Request, res: Response)
   const doctorId = new ObjectId(doctorParam);
   const doctor = await findDoctorById(doctorId);
   if (!doctor || doctor.verificationStatus !== "APPROVED") throw new AppError(404, "Doctor not found");
-  const [reviews, rating] = await Promise.all([listDoctorReviews(doctorId), getDoctorRating(doctorId)]);
-  sendResponse(res, 200, { success: true, message: "Doctor reviews retrieved", data: { rating, reviews: reviews.map((r) => ({ id: r._id.toString(), rating: r.rating, comment: r.comment, createdAt: r.createdAt })) } });
+  const [reviews, rating] = await Promise.all([
+    listDoctorReviews(doctorId),
+    getDoctorRating(doctorId),
+  ]);
+
+  const patientIds = [...new Map(
+    reviews.map((review) => [
+      review.patientId.toString(),
+      review.patientId,
+    ])
+  ).values()];
+
+  const reviewers = patientIds.length
+    ? await getUsersCollection()
+        .find(
+          { _id: { $in: patientIds } },
+          { projection: { name: 1, avatarUrl: 1 } }
+        )
+        .toArray()
+    : [];
+
+  const reviewersById = new Map(
+    reviewers.map((reviewer) => [reviewer._id.toString(), reviewer])
+  );
+
+  sendResponse(res, 200, {
+    success: true,
+    message: "Doctor reviews retrieved",
+    data: {
+      rating,
+      reviews: reviews.map((review) => {
+        const reviewer = reviewersById.get(review.patientId.toString());
+
+        return {
+          id: review._id.toString(),
+          rating: review.rating,
+          comment: review.comment,
+          reviewer: reviewer
+            ? {
+                id: reviewer._id.toString(),
+                name: reviewer.name,
+                avatarUrl: reviewer.avatarUrl ?? null,
+              }
+            : null,
+          createdAt: review.createdAt,
+        };
+      }),
+    },
+  });
 });
