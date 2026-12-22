@@ -29,6 +29,7 @@ export type PublicDoctor = {
   id: string;
   userId: string;
   name: string;
+  avatarUrl: string | null;
   departmentId: string;
   clinicIds: string[];
   qualifications: string[];
@@ -38,10 +39,11 @@ export type PublicDoctor = {
   verificationStatus: DoctorStatus;
   createdAt: Date;
 };
-export const toPublicDoctor = (doctor: DoctorDocument, name: string): PublicDoctor => ({
+export const toPublicDoctor = (doctor: DoctorDocument, name: string, avatarUrl: string | null = null): PublicDoctor => ({
   id: doctor._id.toString(),
   userId: doctor.userId.toString(),
   name,
+  avatarUrl,
   departmentId: doctor.departmentId.toString(),
   clinicIds: doctor.clinicIds.map((id) => id.toString()),
   qualifications: doctor.qualifications,

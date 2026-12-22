@@ -21,6 +21,8 @@ export const createClinic = asyncHandler(async (req: Request, res: Response) => 
     address: req.body.address as string,
     city: req.body.city as string,
     phone: req.body.phone as string,
+    logoUrl: (req.body.logoUrl as string | null | undefined) ?? null,
+    coverImageUrl: (req.body.coverImageUrl as string | null | undefined) ?? null,
     isActive: true,
     createdBy: new ObjectId(req.currentUser.id),
     createdAt: now,
@@ -34,7 +36,7 @@ export const patchClinic = asyncHandler(async (req: Request, res: Response) => {
   if (!clinicId || !ObjectId.isValid(clinicId)) throw new AppError(400, "Invalid clinic id");
   const clinic = await updateClinic(
     new ObjectId(clinicId),
-    req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; isActive?: boolean }
+    req.body as { name?: string; description?: string; address?: string; city?: string; phone?: string; logoUrl?: string | null; coverImageUrl?: string | null; isActive?: boolean }
   );
   if (!clinic) throw new AppError(404, "Clinic not found");
   sendResponse(res, 200, { success: true, message: "Clinic updated", data: toPublicClinic(clinic) });

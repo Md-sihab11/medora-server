@@ -58,6 +58,8 @@ import {
   updateSupportTicketSchema,
 } from "../../src/modules/support/support.schemas.js";
 
+import { uploadImageSchema } from "../../src/modules/uploads/upload.schemas.js";
+
 const validObjectId = "507f1f77bcf86cd799439011";
 
 // AUTH
@@ -68,6 +70,7 @@ test("register schema accepts valid registration data", () => {
       name: "Shihab Mazumder",
       email: "shihab@example.com",
       password: "StrongPass123",
+      avatarUrl: "https://i.ibb.co/example/avatar.png",
     }).success,
     true
   );
@@ -188,6 +191,8 @@ test("clinic schema requires a meaningful address", () => {
       address: "12 Main Road",
       city: "Dhaka",
       phone: "+8801000000000",
+      logoUrl: "https://i.ibb.co/example/logo.png",
+      coverImageUrl: "https://i.ibb.co/example/cover.png",
     }).success,
     true
   );
@@ -556,4 +561,13 @@ test("support ticket update rejects unsupported status and unknown fields", () =
     }).success,
     false
   );
+});
+
+
+// IMAGE UPLOADS
+
+test("ImgBB upload schema accepts supported image payload metadata", () => {
+  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", fileName: "clinic.png" }).success, true);
+  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/svg+xml" }).success, false);
+  assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", extra: true }).success, false);
 });

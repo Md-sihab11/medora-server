@@ -72,7 +72,7 @@ npm test
 
 | Variable | Description |
 |---|---|
-| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |
+| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |\n| `IMGBB_API_KEY` | Enables authenticated image uploads to ImgBB |
 | `STRIPE_SECRET_KEY` | Stripe secret API key |
 | `STRIPE_PUBLISHABLE_KEY` | Optional Stripe publishable key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
@@ -102,7 +102,7 @@ The seed command creates the initial Admin account and refuses to overwrite an e
 - Logout and current-user retrieval
 - JWT authentication using HttpOnly cookies
 - Role-based authorization
-- Profile retrieval and updates
+- Profile retrieval and updates\n- Patient and doctor avatar URLs
 
 ### Departments and Clinics
 
@@ -120,7 +120,7 @@ The seed command creates the initial Admin account and refuses to overwrite an e
 - City, consultation fee and experience filters
 - Sorting and pagination
 
-### Availability and Appointments
+### Image Uploads\n\n- Authenticated image upload endpoint backed by ImgBB\n- JPEG, PNG, WebP and GIF validation\n- 5 MB upload limit\n- Returns original and thumbnail image URLs\n\n### Availability and Appointments
 
 - Doctor availability management
 - Slot creation, update and deletion

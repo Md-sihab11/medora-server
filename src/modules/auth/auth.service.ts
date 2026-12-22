@@ -36,7 +36,9 @@ export const registerPatient = async (input: RegisterInput): Promise<AuthResult>
   try {
     const userId = await insertUser({
       name: input.name.trim(), email, passwordHash, role: "PATIENT",
-      accountStatus: ACCOUNT_STATUSES.ACTIVE, emailVerifiedAt: null,
+      accountStatus: ACCOUNT_STATUSES.ACTIVE,
+      ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
+      emailVerifiedAt: null,
       createdAt: now, updatedAt: now, lastLoginAt: null,
     });
     const user = await findUserById(userId);
