@@ -31,6 +31,8 @@ const envSchema = z
 
     GOOGLE_API_KEY: optionalSecret,
 
+    IMGBB_API_KEY: optionalSecret,
+
     ADMIN_NAME: z.string().trim().optional(),
 
     ADMIN_EMAIL: z
