@@ -25,7 +25,7 @@ All API responses use a standard success/error response structure. Authenticatio
 
 Registration assigns the PATIENT role server-side. Clients cannot assign their own role or account status.
 
-## 3. Departments and Clinics
+## 3. Image Uploads\n\n| Method | Endpoint | Access | Purpose |\n|---|---|---|---|\n| POST | `/api/uploads/image` | Authenticated | Upload a JPEG, PNG, WebP or GIF image to ImgBB |\n\nSend `imageBase64`, `mimeType` and optional `fileName` as JSON. Images are limited to 5 MB. The response returns `imageUrl`, `displayUrl` and `thumbnailUrl`. Save the returned `imageUrl` in the relevant profile or clinic field. Configure `IMGBB_API_KEY` on the server.\n\n## 4. Departments and Clinics
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -34,9 +34,9 @@ Registration assigns the PATIENT role server-side. Clients cannot assign their o
 | PATCH | `/api/departments/:id` | Admin | Update department |
 | GET | `/api/clinics` | Public | List clinics |
 | POST | `/api/clinics` | Admin | Create clinic |
-| PATCH | `/api/clinics/:id` | Admin | Update clinic |
+| PATCH | `/api/clinics/:id` | Admin | Update clinic |\n\nClinic create/update accepts optional `logoUrl` and `coverImageUrl` HTTPS URLs. Public clinic responses include both fields. Patient and doctor profile images use `avatarUrl`; registration and profile update accept this URL. Doctor search responses include `avatarUrl` from the linked user profile.
 
-## 4. Doctors
+## 5. Doctors
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Example:
 
 `GET /api/doctors?q=heart&city=Dhaka&minFee=500&maxFee=2000&sort=fee-low&page=1&limit=10`
 
-## 5. Availability
+## 6. Availability
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Search parameters include `doctorId`, `clinicId`, `from` and `to`.
 
 Only the owning doctor can manage their slots. Slot creation and updates validate time intervals and prevent overlapping availability.
 
-## 6. Appointments
+## 7. Appointments
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Booking uses a server-controlled slot reference. The backend validates availabil
 
 Supported status updates are `COMPLETED` and `CANCELLED`, subject to ownership and payment rules.
 
-## 7. Payments
+## 8. Payments
 
 Payment functionality requires both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 
@@ -110,7 +110,7 @@ The backend calculates payment amounts from appointment data. A frontend success
 
 See [Payment Flow](PAYMENT_FLOW.md).
 
-## 8. Prescriptions and Reviews
+## 9. Prescriptions and Reviews
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -121,7 +121,7 @@ See [Payment Flow](PAYMENT_FLOW.md).
 
 Prescription and review creation enforce appointment ownership and eligibility rules.
 
-## 9. AI Assistant
+## 10. AI Assistant
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -134,7 +134,7 @@ AI responses are advisory. They do not diagnose conditions, prescribe medicines 
 
 `GOOGLE_API_KEY` enables Gemini-backed triage. A rule-based fallback is available when the key is not configured.
 
-## 10. Support Tickets
+## 11. Support Tickets
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -158,7 +158,7 @@ Supported ticket statuses:
 - `RESOLVED`
 - `CLOSED`
 
-## 11. Admin and Analytics
+## 12. Admin and Analytics
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Analytics supports date-range filtering and reports appointment activity, patien
 
 Revenue figures represent gross successful payments. Refunds, payment-provider fees, taxes and doctor payouts are not deducted.
 
-## 12. Authentication and Security
+## 13. Authentication and Security
 
 - Authentication uses JWTs stored in HttpOnly cookies.
 - Browser clients must send credentialed requests.
@@ -182,7 +182,7 @@ Revenue figures represent gross successful payments. Refunds, payment-provider f
 - Sensitive fields must not be exposed in public responses.
 - Production deployments must use HTTPS and secure environment variables.
 
-## 13. Current Scope Limitations
+## 14. Current Scope Limitations
 
 The following features are not currently included:
 
