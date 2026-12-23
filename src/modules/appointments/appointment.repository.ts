@@ -86,3 +86,22 @@ export const updateAppointmentConsultationNotes = async (
   );
   return result.matchedCount === 1;
 };
+
+/** Keep payment state transitions separate from appointment progress. */
+export const updateAppointmentPaymentStatus = async (
+  id: ObjectId,
+  paymentStatus: AppointmentDocument["paymentStatus"]
+): Promise<boolean> => {
+  const filter: Filter<AppointmentDocument> = {
+    _id: id,
+    status: { $in: ["BOOKED", "IN_PROGRESS"] },
+    ...(paymentStatus === "PAID"
+      ? {}
+      : { paymentStatus: { $ne: "PAID" as const } }),
+  };
+  const result = await collection().updateOne(
+    filter,
+    { $set: { paymentStatus, updatedAt: new Date() } }
+  );
+  return result.matchedCount === 1;
+};
