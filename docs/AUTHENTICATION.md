@@ -23,10 +23,10 @@ Medora has three application roles:
 
 ### Role assignment rules
 
-- Public patient registration always creates a `PATIENT` account.
+- Public registration exposes only Patient and Care Provider choices. Patient registration creates a `PATIENT` account; a Care Provider signup first creates a base `PATIENT` account, then uses the doctor application workflow.
 - The public registration request must not accept a trusted role value from the client.
 - Doctor registration/application is a separate server-controlled workflow. A doctor account must not become eligible for doctor-only operations until its doctor profile is approved by an administrator.
-- An `ADMIN` account is provisioned through a controlled seed or administrative process. There is no public admin registration endpoint.
+- An `ADMIN` account is provisioned through a controlled seed or administrative process. There is no public admin registration endpoint or admin self-selection on signup.
 - A user cannot change their own role.
 - Role changes and doctor verification must be performed by an authorized backend operation and recorded for audit.
 
@@ -39,7 +39,7 @@ Medora has three application roles:
 - Signed JWTs using the installed `jsonwebtoken` package.
 - MongoDB is the source of truth for user identity, current role and account status.
 
-Google OAuth is **not part of the initial Phase 05 implementation**. It can be evaluated as a separate enhancement after provider credentials, callback URLs and account-linking rules are planned. Do not add an OAuth flow or dependencies as part of this phase without a separate decision.
+Google OAuth is implemented as an additional authentication method. The frontend sends a short-lived signup/login intent (`PATIENT` or `DOCTOR`) through an HttpOnly OAuth cookie. The backend always verifies the actual stored account role before issuing a session. A Google signup selected as Care Provider creates or reuses a base Patient account and sends the user to the existing doctor application; it never grants doctor privileges by itself. Google login does not silently create an account. Admin signup is disabled, and Admin login uses provisioned credentials.
 
 ### Password handling
 
@@ -77,20 +77,21 @@ The initial MVP uses one JWT with the configured expiry. Clearing the cookie on 
 
 ### Patient
 
-1. Patient submits name, email and password.
-2. Backend validates and normalizes the email.
+1. Patient selects Patient on the signup page and submits name, email and password or uses Google signup.
+2. Backend validates the identity and normalizes the email.
 3. Backend checks the unique email index.
-4. Backend hashes the password and creates a `PATIENT` user.
+4. Backend hashes the password and creates a `PATIENT` user (or reuses the same verified Google account).
 5. Backend issues the authentication cookie and returns a safe public user object.
 
 ### Doctor
 
-1. Applicant follows a separate doctor application/registration workflow.
-2. Backend creates the doctor identity and doctor profile through a controlled flow.
-3. Doctor profile begins with `PENDING_REVIEW` verification status.
-4. Admin reviews submitted professional information and verifies the application.
-5. Doctor-only operational routes require both the `DOCTOR` role and an `APPROVED` doctor profile.
-6. Rejected or suspended doctor accounts must not perform doctor-only operations.
+1. Applicant selects Care Provider on the signup page and creates/authenticates a base account using email/password or Google.
+2. Applicant completes the professional application from the profile page.
+3. Backend creates the doctor identity and doctor profile through a controlled flow.
+4. Doctor profile begins with `PENDING_REVIEW` verification status.
+5. Admin reviews submitted professional information and verifies the application.
+6. Doctor-only operational routes require both the `DOCTOR` role and an `APPROVED` doctor profile.
+7. Rejected or suspended doctor accounts must not perform doctor-only operations.
 
 Doctor verification is separate from email verification. A verified email does not mean a doctor is professionally approved.
 
@@ -145,8 +146,8 @@ Implemented responsibility of `src/middleware/authorize.ts`:
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | Register a Patient account. Role is assigned by the server. |
-| POST | `/api/auth/login` | Public | Verify credentials and issue JWT cookie. |
+| POST | `/api/auth/register` | Public | Create a base Patient account. Care Provider access requires the separate doctor application workflow. |
+| POST | `/api/auth/login` | Public | Verify credentials and the selected account category, then issue JWT cookie. |
 | POST | `/api/auth/logout` | Authenticated | Clear the authentication cookie. |
 | GET | `/api/auth/me` | Authenticated | Return the current user's safe profile and role. |
 

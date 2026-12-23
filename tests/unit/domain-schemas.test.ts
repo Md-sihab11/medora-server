@@ -98,11 +98,28 @@ test("register schema rejects weak passwords and unknown fields", () => {
   );
 });
 
-test("login schema validates email and password", () => {
+test("login schema validates credentials and optional account category", () => {
   assert.equal(
     loginSchema.safeParse({
       email: "shihab@example.com",
       password: "password123",
+      role: "PATIENT",
+    }).success,
+    true
+  );
+  assert.equal(
+    loginSchema.safeParse({
+      email: "doctor@example.com",
+      password: "password123",
+      role: "DOCTOR",
+    }).success,
+    true
+  );
+  assert.equal(
+    loginSchema.safeParse({
+      email: "admin@example.com",
+      password: "password123",
+      role: "ADMIN",
     }).success,
     true
   );
@@ -111,6 +128,15 @@ test("login schema validates email and password", () => {
     loginSchema.safeParse({
       email: "invalid-email",
       password: "password123",
+      role: "PATIENT",
+    }).success,
+    false
+  );
+  assert.equal(
+    loginSchema.safeParse({
+      email: "shihab@example.com",
+      password: "password123",
+      role: "SUPER_ADMIN",
     }).success,
     false
   );

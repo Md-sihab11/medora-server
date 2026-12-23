@@ -9,8 +9,20 @@ import {
   toPublicUser, updateLastLogin, type PublicUser,
 } from "../users/index.js";
 import type { LoginInput, RegisterInput } from "./auth.schemas.js";
+import type { UserRole } from "../users/user.types.js";
 
 const BCRYPT_ROUNDS = 12;
+
+const accountRoleLabel = (role: UserRole): string => {
+  switch (role) {
+    case "PATIENT": return "Patient";
+    case "DOCTOR": return "Care Provider";
+    case "ADMIN": return "Admin";
+  }
+};
+
+const roleMismatchMessage = (actual: UserRole): string =>
+  `This account is registered as ${accountRoleLabel(actual)}. Select that account type to continue.`;
 
 const createToken = (userId: string): string => {
   const options: SignOptions = {
@@ -30,6 +42,11 @@ export interface GoogleAccountProfile {
   name?: string;
   picture?: string;
 }
+
+export type GoogleAuthIntent = {
+  mode: "login" | "signup";
+  role: UserRole;
+};
 
 export const registerPatient = async (input: RegisterInput): Promise<AuthResult> => {
   const email = input.email.trim().toLowerCase();
@@ -64,6 +81,9 @@ export const loginUser = async (input: LoginInput): Promise<AuthResult> => {
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
     throw new AppError(401, "Invalid email or password");
   }
+  if (input.role && user.role !== input.role) {
+    throw new AppError(403, roleMismatchMessage(user.role));
+  }
   if (user.accountStatus !== ACCOUNT_STATUSES.ACTIVE) throw new AppError(403, "This account is suspended");
 
   const now = new Date();
@@ -74,18 +94,37 @@ export const loginUser = async (input: LoginInput): Promise<AuthResult> => {
 };
 
 /**
- * Google returns a verified email from its UserInfo endpoint. Existing
- * accounts with that same verified email are signed in; otherwise a PATIENT
- * account is created with a random, unusable password hash.
+ * Google returns a verified email from its UserInfo endpoint. The requested
+ * login/signup mode and account category are checked against the stored role.
+ * Signup creates only a base PATIENT account; Care Provider access still
+ * requires the separate application and administrator review.
  */
 export const loginOrRegisterGoogleUser = async (
-  profile: GoogleAccountProfile
+  profile: GoogleAccountProfile,
+  intent: GoogleAuthIntent
 ): Promise<AuthResult> => {
   const email = profile.email.trim().toLowerCase();
   if (!email) throw new AppError(401, "Google did not provide a verified email");
 
   let user = await findUserByEmail(email);
   const now = new Date();
+
+  if (!user && intent.mode === "login") {
+    throw new AppError(404, "No account exists for this account type. Please sign up first.");
+  }
+  if (!user && intent.role === "ADMIN") {
+    throw new AppError(403, "Admin accounts cannot be created through public signup.");
+  }
+
+  if (user) {
+    const roleMatches =
+      intent.mode === "login"
+        ? user.role === intent.role
+        : intent.role === "DOCTOR"
+          ? user.role === "DOCTOR" || user.role === "PATIENT"
+          : user.role === "PATIENT";
+    if (!roleMatches) throw new AppError(403, roleMismatchMessage(user.role));
+  }
 
   if (!user) {
     const passwordHash = await bcrypt.hash(
@@ -125,6 +164,16 @@ export const loginOrRegisterGoogleUser = async (
   }
 
   if (!user) throw new AppError(500, "Could not create or retrieve the Google account");
+
+  // Re-check after the insert path in case a concurrent signup won the email race.
+  const finalRoleMatches =
+    intent.mode === "login"
+      ? user.role === intent.role
+      : intent.role === "DOCTOR"
+        ? user.role === "DOCTOR" || user.role === "PATIENT"
+        : intent.role === "PATIENT" && user.role === "PATIENT";
+  if (!finalRoleMatches) throw new AppError(403, roleMismatchMessage(user.role));
+
   if (user.accountStatus !== ACCOUNT_STATUSES.ACTIVE) {
     throw new AppError(403, "This account is suspended");
   }
