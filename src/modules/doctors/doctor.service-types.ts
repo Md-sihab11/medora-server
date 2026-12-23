@@ -6,4 +6,6 @@ export interface ApplyDoctorInput {
   consultationFee: number;
   bio: string;
   licenseNumber: string;
+  licenseDocumentUrl: string;
+  licenseDocumentName: string;
 }

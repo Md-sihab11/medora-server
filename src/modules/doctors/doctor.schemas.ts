@@ -33,6 +33,8 @@ export const applyDoctorSchema = z
     consultationFee: z.number().min(0).max(100000),
     bio: z.string().trim().min(20).max(2000),
     licenseNumber: z.string().trim().min(3).max(100),
+    licenseDocumentUrl: z.string().url().refine((value) => value.startsWith("https://"), "License document must use HTTPS"),
+    licenseDocumentName: z.string().trim().min(3).max(160),
   })
   .strict();
 

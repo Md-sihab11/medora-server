@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { MongoClient, ObjectId } from "mongodb";
 
@@ -10,7 +9,8 @@ if (!uri) {
   throw new Error("MONGODB_URI is missing. Configure the backend .env before running the demo seeder.");
 }
 
-const DEMO_PASSWORD = process.env.DEMO_DOCTOR_PASSWORD;
+// Local assignment/demo database only. Override from the environment for other test data.
+const DEMO_PASSWORD = process.env.DEMO_DOCTOR_PASSWORD || "Demo@1234";
 
 const profiles = [
   {
@@ -171,7 +171,7 @@ async function main() {
 
     const admin = await users.findOne({ role: "ADMIN" });
     const now = new Date();
-    const passwordToHash = DEMO_PASSWORD || randomBytes(32).toString("hex");
+    const passwordToHash = DEMO_PASSWORD;
     const passwordHash = await bcrypt.hash(passwordToHash, 12);
 
     let createdDoctors = 0;
@@ -302,9 +302,7 @@ async function main() {
     console.log(`Doctors updated: ${updatedDoctors}`);
     console.log(`Future booking slots created: ${createdSlots}`);
     console.log("Demo email addresses use @medora.test and profiles are marked with DEMO-LIC.");
-    if (!DEMO_PASSWORD) {
-      console.log("Doctor demo passwords were generated randomly and were not printed. Set DEMO_DOCTOR_PASSWORD before running if doctor logins are needed.");
-    }
+    console.log("Demo Doctor password: Demo@1234 unless DEMO_DOCTOR_PASSWORD overrides it.");
   } finally {
     await client.close();
   }

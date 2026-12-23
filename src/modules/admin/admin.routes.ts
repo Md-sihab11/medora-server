@@ -9,6 +9,9 @@ import {
   listAppointments,
   listUsers,
   updateUserStatus,
+  updateUserRole,
+  listContactMessages,
+  updateContactMessage,
 } from "./admin.controller.js";
 
 import {
@@ -22,7 +25,7 @@ import {
 } from "../support/support.controller.js";
 
 import { updateSupportTicketSchema } from "../support/support.schemas.js";
-import { updateUserStatusSchema } from "./admin.schemas.js";
+import { updateContactMessageSchema, updateUserRoleSchema, updateUserStatusSchema } from "./admin.schemas.js";
 
 const router = Router();
 
@@ -35,6 +38,8 @@ router.get("/payments", listAdminPayments);
 router.get("/payments/:id", getAdminPaymentById);
 
 router.get("/support/tickets", listAllSupportTickets);
+router.get("/contact-messages", listContactMessages);
+router.patch("/contact-messages/:id", validateBody(updateContactMessageSchema), updateContactMessage);
 
 router.patch(
   "/support/tickets/:id",
@@ -46,6 +51,11 @@ router.patch(
   "/users/:id/status",
   validateBody(updateUserStatusSchema),
   updateUserStatus
+);
+router.patch(
+  "/users/:id/role",
+  validateBody(updateUserRoleSchema),
+  updateUserRole
 );
 
 export const adminRoutes = router;

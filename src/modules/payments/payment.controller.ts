@@ -12,6 +12,10 @@ import {
   findAppointmentById,
   updateAppointmentPaymentStatus,
 } from "../appointments/appointment.repository.js";
+import { findDoctorById } from "../doctors/doctor.repository.js";
+import { findUserById } from "../users/user.repository.js";
+import { getClinicsCollection } from "../clinics/clinic.repository.js";
+import { getDepartmentsCollection } from "../departments/department.repository.js";
 import {
   attachWebhookCheckoutSession,
   findPaymentByAppointmentId,
@@ -584,3 +588,57 @@ export const handleStripeWebhook = async (
     });
   }
 };
+
+
+export const getAppointmentPaymentReceipt = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.currentUser) throw new AppError(401, "Authentication required");
+  const appointmentId = getRouteParam(req.params.appointmentId);
+  if (!appointmentId || !ObjectId.isValid(appointmentId)) throw new AppError(400, "Invalid appointment ID");
+  const appointmentObjectId = new ObjectId(appointmentId);
+  const appointment = await findAppointmentById(appointmentObjectId);
+  if (!appointment) throw new AppError(404, "Appointment not found");
+  if (!appointment.patientId.equals(new ObjectId(req.currentUser.id))) throw new AppError(403, "You cannot view this receipt");
+
+  const payment = await findPaymentByAppointmentId(appointmentObjectId);
+  if (!payment || payment.status !== "SUCCEEDED" || !payment.paidAt) {
+    throw new AppError(409, "A receipt is available only after payment is confirmed");
+  }
+
+  const [doctor, patient, clinic] = await Promise.all([
+    findDoctorById(appointment.doctorId),
+    findUserById(appointment.patientId),
+    getClinicsCollection().findOne({ _id: appointment.clinicId }),
+  ]);
+  if (!doctor || !patient) throw new AppError(404, "Receipt details are unavailable");
+  const [doctorUser, department] = await Promise.all([
+    findUserById(doctor.userId),
+    getDepartmentsCollection().findOne({ _id: doctor.departmentId }),
+  ]);
+
+  sendResponse(res, 200, {
+    success: true,
+    message: "Payment receipt retrieved",
+    data: {
+      receiptNumber: payment._id.toString(),
+      transactionId: payment.stripePaymentIntentId ?? payment.stripeCheckoutSessionId ?? payment._id.toString(),
+      paidAt: payment.paidAt,
+      amount: payment.amount,
+      currency: payment.currency,
+      patient: { name: patient.name, email: patient.email },
+      doctor: {
+        name: doctorUser?.name ?? "Medora specialist",
+        registrationNumber: doctor.licenseNumber,
+        department: department?.name ?? "Medical specialist",
+      },
+      clinic: clinic ? { name: clinic.name, address: clinic.address, city: clinic.city } : null,
+      appointment: {
+        id: appointment._id.toString(),
+        startAt: appointment.startAt,
+        endAt: appointment.endAt,
+        reason: appointment.reason,
+        mode: appointment.mode ?? "IN_PERSON",
+        consultationFee: appointment.consultationFee,
+      },
+    },
+  });
+});

@@ -1,4 +1,3 @@
-
 import { randomUUID } from "node:crypto";
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "../../config/database.js";
@@ -28,30 +27,21 @@ export const ensureAvailabilityIndexes = async (): Promise<void> => {
     { doctorId: 1, startAt: 1 },
     { unique: true, name: "slots_doctor_start_unique" }
   );
-
   await getSlotsCollection().createIndex(
     { clinicId: 1, status: 1, startAt: 1 },
     { name: "slots_clinic_status_start" }
   );
-
   await getSlotsCollection().createIndex(
     { doctorId: 1, startAt: 1, endAt: 1 },
     { name: "slots_doctor_time_range" }
   );
-
   await getLocksCollection().createIndex(
     { doctorId: 1 },
     { unique: true, name: "availability_lock_doctor_unique" }
   );
 };
 
-/**
- * Serializes availability writes for one doctor across
- * multiple API instances.
- *
- * The lease allows another request to recover if the
- * server crashes before releasing the lock.
- */
+/** Serializes every write to one doctor's availability, including deletion. */
 export const withDoctorAvailabilityLock = async <T>(
   doctorId: ObjectId,
   operation: () => Promise<T>
@@ -62,59 +52,34 @@ export const withDoctorAvailabilityLock = async <T>(
 
   try {
     const lockResult = await getLocksCollection().updateOne(
+      { doctorId, leaseUntil: { $lte: now } },
       {
-        doctorId,
-        leaseUntil: { $lte: now },
-      },
-      {
-        $set: {
-          token,
-          leaseUntil,
-        },
-        $setOnInsert: {
-          _id: new ObjectId(),
-          doctorId,
-        },
+        $set: { token, leaseUntil },
+        $setOnInsert: { _id: new ObjectId(), doctorId },
       },
       { upsert: true }
     );
-
     if (lockResult.matchedCount !== 1 && lockResult.upsertedCount !== 1) {
       return { acquired: false };
     }
   } catch (error) {
-    // Another request may have acquired this doctor's lock.
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === 11000
-    ) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return { acquired: false };
     }
-
     throw error;
   }
 
   try {
-    const value = await operation();
-    return { acquired: true, value };
+    return { acquired: true, value: await operation() };
   } finally {
-    await getLocksCollection().deleteOne({
-      doctorId,
-      token,
-    });
+    await getLocksCollection().deleteOne({ doctorId, token });
   }
 };
 
 export const insertSlot = async (
   input: Omit<SlotDocument, "_id">
 ): Promise<SlotDocument> => {
-  const document: SlotDocument = {
-    _id: new ObjectId(),
-    ...input,
-  };
-
+  const document: SlotDocument = { _id: new ObjectId(), ...input };
   await getSlotsCollection().insertOne(document);
   return document;
 };
@@ -130,51 +95,25 @@ export const listAvailableSlots = (filter: {
     startAt: { $gte: Date; $lte: Date };
     doctorId?: ObjectId;
     clinicId?: ObjectId;
-  } = {
-    status: "AVAILABLE",
-    startAt: { $gte: filter.from, $lte: filter.to },
-  };
-
+  } = { status: "AVAILABLE", startAt: { $gte: filter.from, $lte: filter.to } };
   if (filter.doctorId) query.doctorId = filter.doctorId;
   if (filter.clinicId) query.clinicId = filter.clinicId;
-
-  return getSlotsCollection()
-    .find(query)
-    .sort({ startAt: 1 })
-    .limit(200)
-    .toArray();
+  return getSlotsCollection().find(query).sort({ startAt: 1 }).limit(200).toArray();
 };
 
-export const listDoctorSlots = (
-  doctorId: ObjectId
-): Promise<SlotDocument[]> =>
-  getSlotsCollection()
-    .find({ doctorId })
-    .sort({ startAt: 1 })
-    .toArray();
+export const listDoctorSlots = (doctorId: ObjectId): Promise<SlotDocument[]> =>
+  getSlotsCollection().find({ doctorId }).sort({ startAt: 1 }).toArray();
 
 export const updateSlot = async (
   id: ObjectId,
   doctorId: ObjectId,
-  changes: Pick<SlotDocument, "startAt" | "endAt">
+  changes: Partial<Pick<SlotDocument, "startAt" | "endAt" | "consultationFee" | "mode">>
 ): Promise<SlotDocument | null> => {
   const result = await getSlotsCollection().updateOne(
-    {
-      _id: id,
-      doctorId,
-      status: "AVAILABLE",
-      startAt: { $gt: new Date() },
-    },
-    {
-      $set: {
-        ...changes,
-        updatedAt: new Date(),
-      },
-    }
+    { _id: id, doctorId, status: "AVAILABLE", startAt: { $gt: new Date() } },
+    { $set: { ...changes, updatedAt: new Date() } }
   );
-
   if (result.matchedCount === 0) return null;
-
   return getSlotsCollection().findOne({ _id: id });
 };
 
@@ -188,6 +127,5 @@ export const deleteAvailableSlot = async (
     status: "AVAILABLE",
     startAt: { $gt: new Date() },
   });
-
   return result.deletedCount === 1;
 };

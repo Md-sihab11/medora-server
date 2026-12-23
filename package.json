@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "test": "tsx --test tests/unit/domain-schemas.test.ts",
     "admin:seed": "tsx scripts/seed-admin.ts",
-    "demo:seed": "tsx scripts/seed-demo-specialists.ts"
+    "demo:seed": "tsx scripts/seed-demo-specialists.ts",
+    "demo:patient": "tsx scripts/seed-demo-patient.ts"
   },
   "keywords": [],
   "author": "",

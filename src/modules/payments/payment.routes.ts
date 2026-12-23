@@ -8,7 +8,8 @@ import { validateBody } from "../../middleware/validate.js";
 import {
   createCheckoutSession,
   handleStripeWebhook,
-  getAppointmentPaymentStatus
+  getAppointmentPaymentStatus,
+  getAppointmentPaymentReceipt
 } from "./payment.controller.js";
 
 import { createCheckoutSchema } from "./payment.schemas.js";
@@ -28,7 +29,12 @@ router.post(
   validateBody(createCheckoutSchema),
   createCheckoutSession
 );
-// Patient payment status
+// Patient payment status and downloadable receipt data
+router.get(
+  "/appointment/:appointmentId/receipt",
+  authorize("PATIENT"),
+  getAppointmentPaymentReceipt
+);
 router.get(
   "/appointment/:appointmentId",
   authorize("PATIENT"),

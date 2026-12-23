@@ -35,6 +35,8 @@ import {
 import {
   bookAppointmentSchema,
   appointmentStatusSchema,
+  attendanceSchema,
+  consultationNotesSchema,
 } from "../../src/modules/appointments/appointment.schemas.js";
 
 import {
@@ -58,6 +60,8 @@ import {
   createSupportTicketSchema,
   updateSupportTicketSchema,
 } from "../../src/modules/support/support.schemas.js";
+import { updateUserRoleSchema } from "../../src/modules/admin/admin.schemas.js";
+import { createContactMessageSchema, updateContactMessageSchema } from "../../src/modules/contact/contact.schemas.js";
 
 import { uploadImageSchema } from "../../src/modules/uploads/upload.schemas.js";
 
@@ -78,6 +82,10 @@ test("register schema accepts valid registration data", () => {
 });
 
 test("register schema rejects weak passwords and unknown fields", () => {
+  assert.equal(registerSchema.safeParse({ name: "Shihab", email: "shihab@example.com", password: "weakpassword" }).success, false);
+  assert.equal(registerSchema.safeParse({ name: "Shihab", email: "shihab@example.com", password: "UPPERCASE123" }).success, false);
+  assert.equal(registerSchema.safeParse({ name: "Shihab", email: "shihab@example.com", password: "StrongPass123" }).success, true);
+
   assert.equal(
     registerSchema.safeParse({
       name: "Shihab",
@@ -275,6 +283,8 @@ test("doctor application cannot supply review status or reviewer fields", () => 
     consultationFee: 800,
     bio: "Experienced medical professional with clinical practice.",
     licenseNumber: "BMDC-1234",
+    licenseDocumentUrl: "https://i.ibb.co/example/bmdc-card.png",
+    licenseDocumentName: "BMDC licence scan",
   };
 
   assert.equal(
@@ -366,6 +376,7 @@ test("slot update requires at least one valid time field", () => {
     }).success,
     true
   );
+  assert.equal(updateSlotSchema.safeParse({ consultationFee: 1200, mode: "ONLINE" }).success, true);
 
   assert.equal(
     updateSlotSchema.safeParse({
@@ -410,6 +421,9 @@ test("appointment status schema only accepts supported state transitions", () =>
     }).success,
     true
   );
+  assert.equal(appointmentStatusSchema.safeParse({ status: "IN_PROGRESS" }).success, true);
+  assert.equal(attendanceSchema.safeParse({ attendanceStatus: "PRESENT" }).success, true);
+  assert.equal(consultationNotesSchema.safeParse({ consultationNotes: "Clinical findings and follow-up plan." }).success, true);
 
   assert.equal(
     appointmentStatusSchema.safeParse({
@@ -626,4 +640,37 @@ test("ImgBB upload schema accepts supported image payload metadata", () => {
   assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", fileName: "clinic.png" }).success, true);
   assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/svg+xml" }).success, false);
   assert.equal(uploadImageSchema.safeParse({ imageBase64: "A".repeat(100), mimeType: "image/png", extra: true }).success, false);
+});
+
+
+// ADMIN ACCESS
+test("Admin role management accepts only Patient or Doctor categories", () => {
+  assert.equal(updateUserRoleSchema.safeParse({ role: "PATIENT" }).success, true);
+  assert.equal(updateUserRoleSchema.safeParse({ role: "DOCTOR" }).success, true);
+  assert.equal(updateUserRoleSchema.safeParse({ role: "ADMIN" }).success, false);
+});
+
+
+// PUBLIC CONTACT ENQUIRIES
+test("public contact message validates name, email, subject and message", () => {
+  assert.equal(createContactMessageSchema.safeParse({
+    name: "Test Patient",
+    email: "patient@example.com",
+    subject: "Question about a booking",
+    message: "Please let me know how to change my appointment.",
+  }).success, true);
+  assert.equal(createContactMessageSchema.safeParse({
+    name: "T",
+    email: "not-an-email",
+    subject: "Help",
+    message: "Short",
+  }).success, false);
+});
+
+test("contact message admin update requires status or reply and rejects unknown fields", () => {
+  assert.equal(updateContactMessageSchema.safeParse({ status: "IN_REVIEW" }).success, true);
+  assert.equal(updateContactMessageSchema.safeParse({ adminReply: "We are reviewing this enquiry." }).success, true);
+  assert.equal(updateContactMessageSchema.safeParse({}).success, false);
+  assert.equal(updateContactMessageSchema.safeParse({ status: "DELETED" }).success, false);
+  assert.equal(updateContactMessageSchema.safeParse({ status: "RESOLVED", role: "ADMIN" }).success, false);
 });

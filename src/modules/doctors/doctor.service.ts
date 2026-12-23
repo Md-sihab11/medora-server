@@ -34,6 +34,8 @@ export const applyAsDoctor = async (userId: string, input: ApplyDoctorInput): Pr
       userId: userObjectId, departmentId, clinicIds, qualifications: input.qualifications,
       experienceYears: input.experienceYears, consultationFee: input.consultationFee,
       bio: input.bio, licenseNumber: input.licenseNumber,
+      licenseDocumentUrl: input.licenseDocumentUrl,
+      licenseDocumentName: input.licenseDocumentName,
       verificationStatus: "PENDING_REVIEW", verificationNote: null,
       createdAt: now, updatedAt: now, reviewedAt: null, reviewedBy: null,
     });

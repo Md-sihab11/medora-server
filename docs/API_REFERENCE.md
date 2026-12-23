@@ -1,213 +1,82 @@
-
 # Medora API Reference
 
-**Base URL (local):** `http://localhost:5000`
+**Local:** `http://localhost:5000`  
+**Production:** `https://medora-server-b7vc.onrender.com`
 
-All API responses use a standard success/error response structure. Authentication is cookie-based. Browser requests must include credentials.
+Authentication uses a JWT HttpOnly cookie. Browser calls include credentials. Responses use the standard Medora envelope.
 
-## 1. Health
-
+## Health and authentication
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| GET | `/` | Public | API welcome response |
-| GET | `/health` | Public | Check API and MongoDB connectivity |
+| GET | `/` | Public | API welcome |
+| GET | `/health` | Public | API + MongoDB ping |
+| POST | `/api/auth/register` | Public | Patient registration |
+| POST | `/api/auth/login` | Public | Login with optional role validation |
+| POST | `/api/auth/logout` | Authenticated | Clear session |
+| GET | `/api/auth/me` | Authenticated | Current user |
+| GET | `/api/auth/google` | Public | Start Google OAuth (state + PKCE) |
+| GET | `/api/auth/google/callback` | Public | OAuth callback |
+| GET/PATCH | `/api/users/me` | Authenticated | Read/update own profile |
 
-## 2. Authentication and Users
+Public registration creates Patient users. Doctor approval is a separate application and verification workflow. Admin accounts are provisioned with environment variables.
 
+## Uploads, catalogue and doctors
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | Register a patient |
-| POST | `/api/auth/login` | Public | Login |
-| POST | `/api/auth/logout` | Authenticated | Clear authentication cookie |
-| GET | `/api/auth/me` | Authenticated | Get current user |
-| GET | `/api/users/me` | Authenticated | Get own profile |
-| PATCH | `/api/users/me` | Authenticated | Update own profile |
-
-Registration assigns the PATIENT role server-side. Clients cannot assign their own role or account status.
-
-## 3. Image Uploads
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/uploads/image` | Authenticated | Upload a JPEG, PNG, WebP or GIF image to ImgBB |
-
-Send `imageBase64`, `mimeType` and optional `fileName` as JSON. Images are limited to 5 MB. The response returns `imageUrl`, `displayUrl` and `thumbnailUrl`. Save the returned `imageUrl` in the relevant profile or clinic field. Configure `IMGBB_API_KEY` on the server.
-
-## 4. Departments and Clinics
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
+| POST | `/api/uploads/image` | Authenticated | ImgBB image upload |
 | GET | `/api/departments` | Public | List departments |
-| POST | `/api/departments` | Admin | Create department |
-| PATCH | `/api/departments/:id` | Admin | Update department |
+| POST/PATCH | `/api/departments[/:id]` | Admin | Manage departments |
 | GET | `/api/clinics` | Public | List clinics |
-| POST | `/api/clinics` | Admin | Create clinic |
-| PATCH | `/api/clinics/:id` | Admin | Update clinic |
+| POST/PATCH | `/api/clinics[/:id]` | Admin | Manage clinics |
+| GET | `/api/doctors` | Public | Search approved Doctors |
+| GET | `/api/doctors/:id` | Public | Doctor detail |
+| POST | `/api/doctors/apply` | Patient | Apply with credential evidence |
+| GET | `/api/doctors/me` | Doctor | Own Doctor profile |
+| GET | `/api/admin/doctors/pending` | Admin | Pending applications |
+| PATCH | `/api/admin/doctors/:id/review` | Admin | Approve/reject |
 
-Clinic creation requires HTTPS `logoUrl` and `coverImageUrl`; updates may replace them but cannot clear them. Department creation requires HTTPS `imageUrl`; updates may replace it but cannot clear it. Doctor applications require an HTTPS `avatarUrl` on the linked user, and admin approval checks it again. Profile updates cannot clear an avatar. Doctor search responses include `avatarUrl` from the linked user profile.
+Doctor search accepts `q`, `departmentId`, `clinicId`, `city`, `minFee`, `maxFee`, `minExperience`, `maxExperience`, `sort`, `page`, `limit`. Results are sorted and paginated on the server. Supported image uploads are limited to 5 MB.
 
-## 5. Doctors
-
+## Availability and appointments
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/doctors` | Public | Search and browse approved doctors |
-| POST | `/api/doctors/apply` | Patient | Submit doctor application |
-| GET | `/api/doctors/me` | Doctor | Get own doctor profile |
-| GET | `/api/admin/doctors/pending` | Admin | List pending applications |
-| PATCH | `/api/admin/doctors/:id/review` | Admin | Approve or reject application |
+| POST | `/api/availability` | Doctor | Create slot with fee/mode |
+| GET | `/api/availability/me` | Doctor | Own slots |
+| PATCH | `/api/availability/:id` | Doctor | Edit future available slot |
+| DELETE | `/api/availability/:id` | Doctor | Delete future available slot |
+| POST | `/api/appointments` | Patient | Atomically reserve a slot |
+| GET | `/api/appointments/me` | Patient/Doctor | Own appointments / Doctor queue |
+| PATCH | `/api/appointments/:id/status` | Patient/Doctor | Cancel eligible booking or advance Doctor visit |
+| PATCH | `/api/appointments/:id/attendance` | Doctor | Mark PRESENT / NO_SHOW |
+| PATCH | `/api/appointments/:id/notes` | Doctor | Save consultation notes |
 
-### Doctor Search Query Parameters
+Slots accept clinic, start/end, optional fee and `IN_PERSON` / `ONLINE` mode. Doctor identity and clinic assignment are validated server-side. Appointment states are `BOOKED` (displayed as Confirmed), `IN_PROGRESS`, `COMPLETED`, `CANCELLED`; attendance is separately recorded.
 
-| Parameter | Purpose |
-|---|---|
-| `q` | Search doctor name, bio or qualifications |
-| `departmentId` | Filter by department |
-| `clinicId` | Filter by clinic |
-| `city` | Filter by clinic city |
-| `minFee` | Minimum consultation fee |
-| `maxFee` | Maximum consultation fee |
-| `minExperience` | Minimum experience |
-| `maxExperience` | Maximum experience |
-| `sort` | `newest`, `fee-low`, `fee-high`, `experience` |
-| `page` | Page number |
-| `limit` | Results per page, maximum 50 |
-
-Example:
-
-`GET /api/doctors?q=heart&city=Dhaka&minFee=500&maxFee=2000&sort=fee-low&page=1&limit=10`
-
-## 6. Availability
-
+## Prescriptions, reviews and AI
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/availability` | Public | Search available slots |
-| POST | `/api/availability` | Doctor | Create availability slot |
-| GET | `/api/availability/me` | Doctor | List own slots |
-| PATCH | `/api/availability/:id` | Doctor | Update own slot |
-| DELETE | `/api/availability/:id` | Doctor | Remove own slot |
+| POST | `/api/prescriptions` | Doctor | Issue a prescription |
+| GET | `/api/prescriptions/me` | Patient | Own prescriptions |
+| GET | `/api/reviews/doctor/:doctorId` | Public | Ratings/reviews |
+| POST | `/api/reviews` | Patient | Review eligible completed appointment |
+| POST | `/api/ai/chat` | Patient | Health assistant |
+| POST | `/api/ai/triage` | Patient | Initial triage |
+| POST | `/api/ai/match-doctors` | Patient | Specialist matching |
 
-Search parameters include `doctorId`, `clinicId`, `from` and `to`.
+AI output is advisory, not a diagnosis.
 
-Only the owning doctor can manage their slots. Slot creation and updates validate time intervals and prevent overlapping availability.
-
-## 7. Appointments
-
+## Payments, analytics, favourites and contact
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/appointments` | Patient | Book an available slot |
-| GET | `/api/appointments/me` | Patient or Doctor | View own appointments |
-| PATCH | `/api/appointments/:id/status` | Patient or Doctor | Change appointment status |
+| POST | `/api/payments/checkout` | Patient | Stripe Checkout |
+| GET | `/api/payments/appointment/:appointmentId` | Patient owner | Payment state |
+| GET | `/api/payments/appointment/:appointmentId/receipt` | Patient owner | Paid receipt details |
+| POST | `/api/payments/webhook` | Stripe signature | Finalize payment |
+| GET | `/api/analytics/operator` | Admin/Doctor | Platform / Doctor-scoped analytics |
+| GET/POST/DELETE | `/api/favorites[/:doctorId]` | Patient | Saved specialists |
+| POST | `/api/contact/messages` | Public | Public contact enquiry |
+| GET | `/api/admin/contact-messages` | Admin | List contact enquiries |
+| PATCH | `/api/admin/contact-messages/:id` | Admin | Update status/reply |
+| POST | `/api/support/tickets` | Patient/Doctor | Create support ticket |
 
-Booking uses a server-controlled slot reference. The backend validates availability, ownership and appointment rules.
-
-`GET /api/appointments/me` returns each appointment with its existing fields plus `patient: { id, name, avatarUrl }` (or `null` if the linked user record is unavailable). The patient object contains only the public profile fields needed for appointment cards.
-
-Supported status updates are `COMPLETED` and `CANCELLED`, subject to ownership and payment rules.
-
-## 8. Payments
-
-Payment functionality requires both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/payments/checkout` | Patient, own appointment | Create or resume Stripe Checkout |
-| GET | `/api/payments/appointment/:appointmentId` | Patient, own appointment | Read payment status |
-| POST | `/api/payments/webhook` | Stripe signature | Verify payment events |
-| GET | `/api/admin/payments` | Admin | List and filter payments |
-| GET | `/api/admin/payments/:id` | Admin | Get payment details |
-
-Admin payment listing supports pagination and available filters such as payment status, patient, appointment and date range.
-
-The backend calculates payment amounts from appointment data. A frontend success redirect is not proof of payment. Only a verified Stripe webhook can confirm successful payment.
-
-See [Payment Flow](PAYMENT_FLOW.md).
-
-## 9. Prescriptions and Reviews
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/prescriptions` | Approved Doctor | Create prescription for an eligible appointment |
-| GET | `/api/prescriptions/me` | Patient | View own prescriptions |
-| POST | `/api/reviews` | Patient | Review an eligible completed appointment |
-| GET | `/api/reviews/doctor/:doctorId` | Public | View doctor reviews |
-
-Prescription and review creation enforce appointment ownership and eligibility rules.
-
-`GET /api/reviews/doctor/:doctorId` returns the aggregate `rating` and each review's `id`, `rating`, `comment`, `createdAt`, and `reviewer: { id, name, avatarUrl }` (or `null` if the linked user record is unavailable).
-
-## 10. AI Assistant
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/ai/triage` | Patient | Symptom-based specialty and urgency navigation |
-| POST | `/api/ai/match-doctors` | Patient | Match doctors using department and preference filters |
-
-Doctor matching accepts department names and optional preferences such as city, maximum fee, minimum experience and result limit.
-
-AI responses are advisory. They do not diagnose conditions, prescribe medicines or replace professional medical evaluation. Emergency symptoms require immediate professional care.
-
-`GOOGLE_API_KEY` enables Gemini-backed triage. A rule-based fallback is available when the key is not configured.
-
-## 11. Support Tickets
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/support/tickets` | Patient or Doctor | Create support ticket |
-| GET | `/api/support/tickets/me` | Patient or Doctor | List own support tickets |
-| GET | `/api/admin/support/tickets` | Admin | List all support tickets |
-| PATCH | `/api/admin/support/tickets/:id` | Admin | Update ticket status or reply |
-
-Supported ticket categories:
-
-- `GENERAL`
-- `BILLING`
-- `APPOINTMENT`
-- `TECHNICAL`
-- `OTHER`
-
-Supported ticket statuses:
-
-- `OPEN`
-- `IN_PROGRESS`
-- `RESOLVED`
-- `CLOSED`
-
-## 12. Admin and Analytics
-
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| GET | `/api/admin/users` | Admin | List users |
-| PATCH | `/api/admin/users/:id/status` | Admin | Update user account status |
-| GET | `/api/admin/appointments` | Admin | List appointments |
-| GET | `/api/analytics/operator` | Admin | View operator analytics |
-
-Analytics supports date-range filtering and reports appointment activity, patient registrations, monthly trends, review statistics and successful payment revenue.
-
-Revenue figures represent gross successful payments. Refunds, payment-provider fees, taxes and doctor payouts are not deducted.
-
-## 13. Authentication and Security
-
-- Authentication uses JWTs stored in HttpOnly cookies.
-- Browser clients must send credentialed requests.
-- Protected routes require authentication.
-- Role-based routes enforce PATIENT, DOCTOR or ADMIN access.
-- Record ownership is checked by the backend.
-- Public request data is validated using Zod.
-- Sensitive fields must not be exposed in public responses.
-- Production deployments must use HTTPS and secure environment variables.
-
-## 14. Current Scope Limitations
-
-The following features are not currently included:
-
-- Email verification
-- Password reset
-- Refresh-token rotation
-- Google OAuth
-- Refund processing
-- Doctor payouts
-- Net revenue accounting
-- Geospatial distance-based doctor ranking
-- MongoDB-backed API integration test coverage
-
-A passing schema test suite does not prove database integration, concurrent booking behavior, payment settlement or production deployment readiness.
+Analytics accept `period=7d|30d|90d|12m|all` or custom `from`+`to`. Aggregations include monthly volume, department totals, top doctors, per-doctor ratings and gross successful payments. Doctor requests are scoped to their own data. Revenue excludes refunds, fees, taxes and payouts. Public contact replies are stored but email delivery is not configured.
