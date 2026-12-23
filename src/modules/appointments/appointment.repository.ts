@@ -5,25 +5,48 @@ import type { AppointmentDocument, AppointmentStatus, AttendanceStatus } from ".
 const collection = (): Collection<AppointmentDocument> =>
   getDatabase().collection<AppointmentDocument>("appointments");
 
+const ignoreMissingIndex = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error.code === 27 || error.code === 26);
+
 export const ensureAppointmentIndexes = async (): Promise<void> => {
-  await collection().createIndex(
+  const appointments = collection();
+
+  await appointments.createIndex(
     { patientId: 1, createdAt: -1 },
     { name: "appointments_patient_created" }
   );
-  await collection().createIndex(
+  await appointments.createIndex(
     { doctorId: 1, startAt: 1 },
     { name: "appointments_doctor_start" }
   );
-  try {
-    await collection().dropIndex("appointments_slot_unique");
-  } catch (error) {
-    if (!(typeof error === "object" && error !== null && "code" in error && (error.code === 27 || error.code === 26))) {
-      throw error;
+
+  // Remove legacy unique indexes before installing the active-slot rule.
+  // The old active-slot index used the same name but covered BOOKED only.
+  // API listening starts only after this migration completes, so the brief
+  // index replacement window is not exposed to incoming booking requests.
+  for (const legacyIndexName of [
+    "appointments_slot_unique",
+    "appointments_active_slot_unique",
+  ]) {
+    try {
+      await appointments.dropIndex(legacyIndexName);
+    } catch (error) {
+      if (!ignoreMissingIndex(error)) throw error;
     }
   }
-  await collection().createIndex(
+
+  // Use a new name so a stale production index cannot conflict with the
+  // updated partial filter. This covers both booked and in-progress visits.
+  await appointments.createIndex(
     { slotId: 1 },
-    { unique: true, partialFilterExpression: { status: { $in: ["BOOKED", "IN_PROGRESS"] } }, name: "appointments_active_slot_unique" }
+    {
+      unique: true,
+      partialFilterExpression: { status: { $in: ["BOOKED", "IN_PROGRESS"] } },
+      name: "appointments_active_slot_unique_v2",
+    }
   );
 };
 
