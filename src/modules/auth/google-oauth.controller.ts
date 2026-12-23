@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
+import { AppError } from "../../application/errors/app-error.js";
 import { env } from "../../config/env.js";
 import { AUTH_COOKIE_NAME, authCookieOptions } from "../../config/security.js";
 import { loginOrRegisterGoogleUser } from "./auth.service.js";
@@ -7,6 +8,7 @@ import { loginOrRegisterGoogleUser } from "./auth.service.js";
 const STATE_COOKIE = "medora_google_oauth_state";
 const VERIFIER_COOKIE = "medora_google_oauth_verifier";
 const ROLE_COOKIE = "medora_google_oauth_role";
+const MODE_COOKIE = "medora_google_oauth_mode";
 const OAUTH_COOKIE_PATH = "/api/auth/google/callback";
 
 const oauthCookieOptions = {
@@ -35,6 +37,7 @@ const clearOAuthCookies = (res: Response): void => {
   res.clearCookie(STATE_COOKIE, options);
   res.clearCookie(VERIFIER_COOKIE, options);
   res.clearCookie(ROLE_COOKIE, options);
+  res.clearCookie(MODE_COOKIE, options);
 };
 
 const sameValue = (left: string, right: string): boolean => {
@@ -59,11 +62,21 @@ export const startGoogleOAuth = async (
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
 
-  const signupRole = req.query.role === "DOCTOR" ? "DOCTOR" : "PATIENT";
+  const mode = req.query.mode === "signup" ? "signup" : "login";
+  const requestedRole =
+    req.query.role === "DOCTOR" || req.query.role === "ADMIN"
+      ? req.query.role
+      : "PATIENT";
+
+  if (mode === "signup" && requestedRole === "ADMIN") {
+    redirectToLogin(res, "admin_signup_disabled");
+    return;
+  }
 
   res.cookie(STATE_COOKIE, state, oauthCookieOptions);
   res.cookie(VERIFIER_COOKIE, verifier, oauthCookieOptions);
-  res.cookie(ROLE_COOKIE, signupRole, oauthCookieOptions);
+  res.cookie(ROLE_COOKIE, requestedRole, oauthCookieOptions);
+  res.cookie(MODE_COOKIE, mode, oauthCookieOptions);
 
   const authorizationUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authorizationUrl.search = new URLSearchParams({
@@ -101,7 +114,11 @@ export const googleCallback = async (
     typeof req.query.error === "string" ? req.query.error : "";
   const cookieState = req.cookies?.[STATE_COOKIE] as string | undefined;
   const verifier = req.cookies?.[VERIFIER_COOKIE] as string | undefined;
-  const signupRole = req.cookies?.[ROLE_COOKIE] === "DOCTOR" ? "DOCTOR" : "PATIENT";
+  const requestedRole =
+    req.cookies?.[ROLE_COOKIE] === "DOCTOR" || req.cookies?.[ROLE_COOKIE] === "ADMIN"
+      ? req.cookies[ROLE_COOKIE]
+      : "PATIENT";
+  const mode = req.cookies?.[MODE_COOKIE] === "signup" ? "signup" : "login";
 
   clearOAuthCookies(res);
 
@@ -165,15 +182,33 @@ export const googleCallback = async (
       return;
     }
 
-    const result = await loginOrRegisterGoogleUser({
-      email: profile.email,
-      ...(profile.name ? { name: profile.name } : {}),
-      ...(profile.picture ? { picture: profile.picture } : {}),
-    });
+    const result = await loginOrRegisterGoogleUser(
+      {
+        email: profile.email,
+        ...(profile.name ? { name: profile.name } : {}),
+        ...(profile.picture ? { picture: profile.picture } : {}),
+      },
+      { mode, role: requestedRole }
+    );
 
     res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions);
-    res.redirect(`${appUrl}/oauth/callback?role=${signupRole.toLowerCase()}`);
+    res.redirect(`${appUrl}/oauth/callback?mode=${mode}&role=${requestedRole.toLowerCase()}`);
   } catch (error) {
+    if (error instanceof AppError) {
+      if (error.statusCode === 404) {
+        redirectToLogin(res, "account_not_found");
+        return;
+      }
+      if (error.statusCode === 403) {
+        const reason = error.message.startsWith("This account is registered as")
+          ? "role_mismatch"
+          : error.message.includes("Admin accounts")
+            ? "admin_signup_disabled"
+            : "account_unavailable";
+        redirectToLogin(res, reason);
+        return;
+      }
+    }
     console.error(
       "[Google OAuth] Callback failed:",
       error instanceof Error ? error.message : "Unknown error"
