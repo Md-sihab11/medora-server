@@ -163,6 +163,8 @@ export const changeAppointmentStatus = asyncHandler(async (req: Request, res: Re
 
   if (status === "IN_PROGRESS") {
     if (req.currentUser.role !== "DOCTOR") throw new AppError(403, "Only the assigned doctor can start an appointment");
+    if (appointment.attendanceStatus !== "PRESENT") throw new AppError(409, "Mark the patient as present before starting the consultation");
+    if (appointment.paymentStatus === "PENDING") throw new AppError(409, "Wait for payment confirmation before starting the consultation");
     if (appointment.startAt > new Date()) throw new AppError(409, "An appointment can start only at or after its scheduled start time");
   }
   if (status === "COMPLETED") {

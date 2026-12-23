@@ -61,6 +61,7 @@ import {
   updateSupportTicketSchema,
 } from "../../src/modules/support/support.schemas.js";
 import { updateUserRoleSchema } from "../../src/modules/admin/admin.schemas.js";
+import { createContactMessageSchema, updateContactMessageSchema } from "../../src/modules/contact/contact.schemas.js";
 
 import { uploadImageSchema } from "../../src/modules/uploads/upload.schemas.js";
 
@@ -647,4 +648,29 @@ test("Admin role management accepts only Patient or Doctor categories", () => {
   assert.equal(updateUserRoleSchema.safeParse({ role: "PATIENT" }).success, true);
   assert.equal(updateUserRoleSchema.safeParse({ role: "DOCTOR" }).success, true);
   assert.equal(updateUserRoleSchema.safeParse({ role: "ADMIN" }).success, false);
+});
+
+
+// PUBLIC CONTACT ENQUIRIES
+test("public contact message validates name, email, subject and message", () => {
+  assert.equal(createContactMessageSchema.safeParse({
+    name: "Test Patient",
+    email: "patient@example.com",
+    subject: "Question about a booking",
+    message: "Please let me know how to change my appointment.",
+  }).success, true);
+  assert.equal(createContactMessageSchema.safeParse({
+    name: "T",
+    email: "not-an-email",
+    subject: "Help",
+    message: "Short",
+  }).success, false);
+});
+
+test("contact message admin update requires status or reply and rejects unknown fields", () => {
+  assert.equal(updateContactMessageSchema.safeParse({ status: "IN_REVIEW" }).success, true);
+  assert.equal(updateContactMessageSchema.safeParse({ adminReply: "We are reviewing this enquiry." }).success, true);
+  assert.equal(updateContactMessageSchema.safeParse({}).success, false);
+  assert.equal(updateContactMessageSchema.safeParse({ status: "DELETED" }).success, false);
+  assert.equal(updateContactMessageSchema.safeParse({ status: "RESOLVED", role: "ADMIN" }).success, false);
 });
