@@ -91,6 +91,8 @@ export const getMyDoctorProfile = asyncHandler(
         consultationFee: doctor.consultationFee,
         bio: doctor.bio,
         licenseNumber: doctor.licenseNumber,
+        licenseDocumentUrl: doctor.licenseDocumentUrl ?? null,
+        licenseDocumentName: doctor.licenseDocumentName ?? null,
         verificationNote: doctor.verificationNote,
       },
     });
@@ -117,6 +119,8 @@ export const getPendingDoctors = asyncHandler(
           consultationFee: doctor.consultationFee,
           bio: doctor.bio,
           licenseNumber: doctor.licenseNumber,
+          licenseDocumentUrl: doctor.licenseDocumentUrl ?? null,
+          licenseDocumentName: doctor.licenseDocumentName ?? null,
           verificationStatus: doctor.verificationStatus,
           createdAt: doctor.createdAt,
         };

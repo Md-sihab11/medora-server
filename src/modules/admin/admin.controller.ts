@@ -5,6 +5,7 @@ import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
 import { getUsersCollection } from "../users/user.repository.js";
+import { findDoctorByUserId } from "../doctors/doctor.repository.js";
 import { getDatabase } from "../../config/database.js";
 import type { AppointmentDocument } from "../appointments/appointment.types.js";
 import type { UserDocument } from "../users/user.types.js";
@@ -58,4 +59,25 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
     })),
     meta: { page, limit, total, pages: Math.ceil(total / limit) },
   });
+});
+
+
+export const updateUserRole = asyncHandler(async (req: Request, res: Response) => {
+  const userId = getRouteParam(req.params.id);
+  if (!userId || !ObjectId.isValid(userId)) throw new AppError(400, "Invalid user id");
+  if (!req.currentUser) throw new AppError(401, "Authentication required");
+  if (req.currentUser.id === userId) throw new AppError(400, "You cannot change your own role");
+  const role = (req.body as { role: "PATIENT" | "DOCTOR" }).role;
+  if (role === "DOCTOR") {
+    const doctor = await findDoctorByUserId(new ObjectId(userId));
+    if (!doctor || doctor.verificationStatus !== "APPROVED") {
+      throw new AppError(409, "Only an approved specialist can be assigned the Doctor role");
+    }
+  }
+  const result = await getUsersCollection().updateOne(
+    { _id: new ObjectId(userId), role: { $ne: "ADMIN" } },
+    { $set: { role, updatedAt: new Date() } }
+  );
+  if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
+  sendResponse(res, 200, { success: true, message: "User role updated", data: { id: userId, role } });
 });

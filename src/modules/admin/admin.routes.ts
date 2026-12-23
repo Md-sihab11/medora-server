@@ -9,6 +9,7 @@ import {
   listAppointments,
   listUsers,
   updateUserStatus,
+  updateUserRole,
 } from "./admin.controller.js";
 
 import {
@@ -22,7 +23,7 @@ import {
 } from "../support/support.controller.js";
 
 import { updateSupportTicketSchema } from "../support/support.schemas.js";
-import { updateUserStatusSchema } from "./admin.schemas.js";
+import { updateUserRoleSchema, updateUserStatusSchema } from "./admin.schemas.js";
 
 const router = Router();
 
@@ -46,6 +47,11 @@ router.patch(
   "/users/:id/status",
   validateBody(updateUserStatusSchema),
   updateUserStatus
+);
+router.patch(
+  "/users/:id/role",
+  validateBody(updateUserRoleSchema),
+  updateUserRole
 );
 
 export const adminRoutes = router;
