@@ -6,6 +6,7 @@ import { loginOrRegisterGoogleUser } from "./auth.service.js";
 
 const STATE_COOKIE = "medora_google_oauth_state";
 const VERIFIER_COOKIE = "medora_google_oauth_verifier";
+const ROLE_COOKIE = "medora_google_oauth_role";
 const OAUTH_COOKIE_PATH = "/api/auth/google/callback";
 
 const oauthCookieOptions = {
@@ -33,6 +34,7 @@ const clearOAuthCookies = (res: Response): void => {
   };
   res.clearCookie(STATE_COOKIE, options);
   res.clearCookie(VERIFIER_COOKIE, options);
+  res.clearCookie(ROLE_COOKIE, options);
 };
 
 const sameValue = (left: string, right: string): boolean => {
@@ -45,7 +47,7 @@ const sameValue = (left: string, right: string): boolean => {
 };
 
 export const startGoogleOAuth = async (
-  _req: Request,
+  req: Request,
   res: Response
 ): Promise<void> => {
   if (!env.CLIENT_ID || !env.CLIENT_SECRET) {
@@ -57,8 +59,11 @@ export const startGoogleOAuth = async (
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
 
+  const signupRole = req.query.role === "DOCTOR" ? "DOCTOR" : "PATIENT";
+
   res.cookie(STATE_COOKIE, state, oauthCookieOptions);
   res.cookie(VERIFIER_COOKIE, verifier, oauthCookieOptions);
+  res.cookie(ROLE_COOKIE, signupRole, oauthCookieOptions);
 
   const authorizationUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authorizationUrl.search = new URLSearchParams({
@@ -96,6 +101,7 @@ export const googleCallback = async (
     typeof req.query.error === "string" ? req.query.error : "";
   const cookieState = req.cookies?.[STATE_COOKIE] as string | undefined;
   const verifier = req.cookies?.[VERIFIER_COOKIE] as string | undefined;
+  const signupRole = req.cookies?.[ROLE_COOKIE] === "DOCTOR" ? "DOCTOR" : "PATIENT";
 
   clearOAuthCookies(res);
 
@@ -166,7 +172,7 @@ export const googleCallback = async (
     });
 
     res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions);
-    res.redirect(`${appUrl}/oauth/callback`);
+    res.redirect(`${appUrl}/oauth/callback?role=${signupRole.toLowerCase()}`);
   } catch (error) {
     console.error(
       "[Google OAuth] Callback failed:",
