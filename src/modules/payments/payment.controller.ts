@@ -343,10 +343,13 @@ export const getAppointmentPaymentStatus = asyncHandler(
       message: "Payment status retrieved successfully",
       data: {
         appointmentId: appointment._id.toString(),
+        appointmentStatus: appointment.status,
         paymentStatus,
         payment: payment
           ? {
               paymentId: payment._id.toString(),
+              transactionId:
+                payment.stripePaymentIntentId ?? payment.stripeCheckoutSessionId ?? null,
               amount: payment.amount,
               currency: payment.currency,
               paidAt: payment.paidAt,

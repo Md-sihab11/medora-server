@@ -41,6 +41,7 @@ const toAdminPayment = (payment: PaymentDocument) => ({
   amount: payment.amount,
   currency: payment.currency,
   status: payment.status,
+  transactionId: payment.stripePaymentIntentId ?? payment.stripeCheckoutSessionId ?? null,
   createdAt: payment.createdAt,
   updatedAt: payment.updatedAt,
   paidAt: payment.paidAt,
