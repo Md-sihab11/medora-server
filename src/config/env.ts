@@ -33,7 +33,13 @@ const envSchema = z
     // intentionally named to match the credentials already configured in Render.
     CLIENT_ID: optionalSecret,
     CLIENT_SECRET: optionalSecret,
-    GOOGLE_REDIRECT_URI: z.string().url().optional(),
+    GOOGLE_REDIRECT_URI: z
+      .string()
+      .trim()
+      .url()
+      .or(z.literal(""))
+      .optional()
+      .transform((value) => value || undefined),
 
     GOOGLE_API_KEY: optionalSecret,
 
