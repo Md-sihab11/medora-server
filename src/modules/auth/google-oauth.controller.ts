@@ -161,8 +161,8 @@ export const googleCallback = async (
 
     const result = await loginOrRegisterGoogleUser({
       email: profile.email,
-      name: profile.name,
-      picture: profile.picture,
+      ...(profile.name ? { name: profile.name } : {}),
+      ...(profile.picture ? { picture: profile.picture } : {}),
     });
 
     res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions);
