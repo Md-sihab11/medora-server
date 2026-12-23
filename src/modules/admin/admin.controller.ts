@@ -40,7 +40,7 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
-  if (status && !["BOOKED", "COMPLETED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid appointment status");
+  if (status && !["BOOKED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid appointment status");
   const filter: Filter<AppointmentDocument> = {};
   if (status) filter.status = status as AppointmentDocument["status"];
   const appointments = getDatabase().collection<AppointmentDocument>("appointments");
@@ -80,4 +80,56 @@ export const updateUserRole = asyncHandler(async (req: Request, res: Response) =
   );
   if (!result.matchedCount) throw new AppError(404, "Non-admin user not found");
   sendResponse(res, 200, { success: true, message: "User role updated", data: { id: userId, role } });
+});
+
+
+type AdminContactMessage = {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: "NEW" | "IN_REVIEW" | "RESOLVED";
+  adminReply: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export const listContactMessages = asyncHandler(async (req: Request, res: Response) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const status = typeof req.query.status === "string" ? req.query.status : undefined;
+  if (status && !["NEW", "IN_REVIEW", "RESOLVED"].includes(status)) throw new AppError(400, "Invalid contact message status");
+  const filter: Filter<AdminContactMessage> = {};
+  if (status) filter.status = status as AdminContactMessage["status"];
+  const messages = getDatabase().collection<AdminContactMessage>("contact_messages");
+  const [records, total] = await Promise.all([
+    messages.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+    messages.countDocuments(filter),
+  ]);
+  sendResponse(res, 200, {
+    success: true,
+    message: "Contact messages retrieved",
+    data: records.map((item) => ({
+      id: item._id.toString(), name: item.name, email: item.email, subject: item.subject,
+      message: item.message, status: item.status, adminReply: item.adminReply,
+      createdAt: item.createdAt, updatedAt: item.updatedAt,
+    })),
+    meta: { page, limit, total, pages: Math.ceil(total / limit) },
+  });
+});
+
+export const updateContactMessage = asyncHandler(async (req: Request, res: Response) => {
+  const id = getRouteParam(req.params.id);
+  if (!id || !ObjectId.isValid(id)) throw new AppError(400, "Invalid contact message ID");
+  const body = req.body as { status?: AdminContactMessage["status"]; adminReply?: string | null };
+  const changes: Partial<Pick<AdminContactMessage, "status" | "adminReply">> & { updatedAt: Date } = { updatedAt: new Date() };
+  if (body.status !== undefined) changes.status = body.status;
+  if (body.adminReply !== undefined) changes.adminReply = body.adminReply;
+  const collection = getDatabase().collection<AdminContactMessage>("contact_messages");
+  const result = await collection.updateOne({ _id: new ObjectId(id) }, { $set: changes });
+  if (!result.matchedCount) throw new AppError(404, "Contact message not found");
+  const updated = await collection.findOne({ _id: new ObjectId(id) });
+  if (!updated) throw new AppError(404, "Contact message not found");
+  sendResponse(res, 200, { success: true, message: "Contact message updated", data: { id, status: updated.status, adminReply: updated.adminReply } });
 });

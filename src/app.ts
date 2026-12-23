@@ -24,6 +24,7 @@ import { paymentRoutes } from "./modules/payments/index.js";
 import { supportRoutes } from "./modules/support/index.js";
 import { uploadRoutes } from "./modules/uploads/index.js";
 import { favoritesRoutes } from "./modules/favorites/index.js";
+import { contactRoutes } from "./modules/contact/index.js";
 
 const app = express();
 
@@ -64,6 +65,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/favorites", favoritesRoutes);
+app.use("/api/contact", contactRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/clinics", clinicRoutes);
 app.use("/api/doctors", doctorRoutes);
