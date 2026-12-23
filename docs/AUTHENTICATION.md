@@ -39,7 +39,7 @@ Medora has three application roles:
 - Signed JWTs using the installed `jsonwebtoken` package.
 - MongoDB is the source of truth for user identity, current role and account status.
 
-Google OAuth is implemented as an additional authentication method. The frontend sends a short-lived signup/login intent (`PATIENT`, `DOCTOR`, or `ADMIN`) through an HttpOnly OAuth cookie. The backend always verifies the actual stored account role before issuing a session. A Google signup selected as Care Provider creates or reuses a base Patient account and sends the user to the existing doctor application; it never grants doctor privileges by itself. Google login does not silently create an account. Admin signup is disabled, and Admin login uses provisioned credentials.
+Google OAuth is implemented as an additional authentication method. The frontend sends a short-lived signup/login intent (`PATIENT` or `DOCTOR`) through an HttpOnly OAuth cookie. The backend always verifies the actual stored account role before issuing a session. A Google signup selected as Care Provider creates or reuses a base Patient account and sends the user to the existing doctor application; it never grants doctor privileges by itself. Google login does not silently create an account. Admin signup is disabled, and Admin login uses provisioned credentials.
 
 ### Password handling
 
