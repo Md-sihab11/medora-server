@@ -29,6 +29,18 @@ const envSchema = z
 
     CLIENT_URL: z.string().url(),
 
+    // OAuth secrets stay on the backend. CLIENT_ID / CLIENT_SECRET are
+    // intentionally named to match the credentials already configured in Render.
+    CLIENT_ID: optionalSecret,
+    CLIENT_SECRET: optionalSecret,
+    GOOGLE_REDIRECT_URI: z
+      .string()
+      .trim()
+      .url()
+      .or(z.literal(""))
+      .optional()
+      .transform((value) => value || undefined),
+
     GOOGLE_API_KEY: optionalSecret,
 
     IMGBB_API_KEY: optionalSecret,
@@ -76,6 +88,14 @@ const envSchema = z
       }
     }
 
+    if (Boolean(data.CLIENT_ID) !== Boolean(data.CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CLIENT_SECRET"],
+        message: "CLIENT_ID and CLIENT_SECRET must be configured together",
+      });
+    }
+
     if (
       data.NODE_ENV === "production" &&
       new URL(data.CLIENT_URL).protocol !== "https:"
@@ -84,6 +104,18 @@ const envSchema = z
         code: "custom",
         path: ["CLIENT_URL"],
         message: "CLIENT_URL must use HTTPS in production",
+      });
+    }
+
+    if (
+      data.NODE_ENV === "production" &&
+      data.GOOGLE_REDIRECT_URI &&
+      new URL(data.GOOGLE_REDIRECT_URI).protocol !== "https:"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_REDIRECT_URI"],
+        message: "GOOGLE_REDIRECT_URI must use HTTPS in production",
       });
     }
   });
