@@ -94,9 +94,10 @@ export const loginUser = async (input: LoginInput): Promise<AuthResult> => {
 };
 
 /**
- * Google returns a verified email from its UserInfo endpoint. Existing
- * accounts with that same verified email are signed in; otherwise a PATIENT
- * account is created with a random, unusable password hash.
+ * Google returns a verified email from its UserInfo endpoint. The requested
+ * login/signup mode and account category are checked against the stored role.
+ * Signup creates only a base PATIENT account; Care Provider access still
+ * requires the separate application and administrator review.
  */
 export const loginOrRegisterGoogleUser = async (
   profile: GoogleAccountProfile,
