@@ -95,7 +95,7 @@ export const loginOrRegisterGoogleUser = async (
 
     try {
       const userId = await insertUser({
-        name: profile.name?.trim() || email.split("@")[0],
+        name: profile.name?.trim() || email.split("@")[0] || "Medora Patient",
         email,
         passwordHash,
         role: "PATIENT",
