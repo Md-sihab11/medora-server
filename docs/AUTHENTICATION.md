@@ -88,10 +88,10 @@ The initial MVP uses one JWT with the configured expiry. Clearing the cookie on 
 1. Applicant selects Care Provider on the signup page and creates/authenticates a base account using email/password or Google.
 2. Applicant completes the professional application from the profile page.
 3. Backend creates the doctor identity and doctor profile through a controlled flow.
-3. Doctor profile begins with `PENDING_REVIEW` verification status.
-4. Admin reviews submitted professional information and verifies the application.
-5. Doctor-only operational routes require both the `DOCTOR` role and an `APPROVED` doctor profile.
-6. Rejected or suspended doctor accounts must not perform doctor-only operations.
+4. Doctor profile begins with `PENDING_REVIEW` verification status.
+5. Admin reviews submitted professional information and verifies the application.
+6. Doctor-only operational routes require both the `DOCTOR` role and an `APPROVED` doctor profile.
+7. Rejected or suspended doctor accounts must not perform doctor-only operations.
 
 Doctor verification is separate from email verification. A verified email does not mean a doctor is professionally approved.
 
@@ -146,7 +146,7 @@ Implemented responsibility of `src/middleware/authorize.ts`:
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | Register a Patient account. Role is assigned by the server. |
+| POST | `/api/auth/register` | Public | Create a base Patient account. Care Provider access requires the separate doctor application workflow. |
 | POST | `/api/auth/login` | Public | Verify credentials and the selected account category, then issue JWT cookie. |
 | POST | `/api/auth/logout` | Authenticated | Clear the authentication cookie. |
 | GET | `/api/auth/me` | Authenticated | Return the current user's safe profile and role. |
