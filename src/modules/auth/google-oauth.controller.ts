@@ -53,6 +53,17 @@ export const startGoogleOAuth = async (
   req: Request,
   res: Response
 ): Promise<void> => {
+  const mode = req.query.mode === "signup" ? "signup" : "login";
+  const requestedRole =
+    req.query.role === "DOCTOR" || req.query.role === "ADMIN"
+      ? req.query.role
+      : "PATIENT";
+
+  if (requestedRole === "ADMIN") {
+    redirectToLogin(res, mode === "signup" ? "admin_signup_disabled" : "admin_google_disabled");
+    return;
+  }
+
   if (!env.CLIENT_ID || !env.CLIENT_SECRET) {
     redirectToLogin(res, "not_configured");
     return;
@@ -61,17 +72,6 @@ export const startGoogleOAuth = async (
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
-
-  const mode = req.query.mode === "signup" ? "signup" : "login";
-  const requestedRole =
-    req.query.role === "DOCTOR" || req.query.role === "ADMIN"
-      ? req.query.role
-      : "PATIENT";
-
-  if (mode === "signup" && requestedRole === "ADMIN") {
-    redirectToLogin(res, "admin_signup_disabled");
-    return;
-  }
 
   res.cookie(STATE_COOKIE, state, oauthCookieOptions);
   res.cookie(VERIFIER_COOKIE, verifier, oauthCookieOptions);
