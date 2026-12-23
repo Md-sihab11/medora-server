@@ -1,4 +1,3 @@
-
 import { ObjectId, type Collection } from "mongodb";
 
 import { getDatabase } from "../../config/database.js";
@@ -54,7 +53,8 @@ export const insertUser = async (
 
 export const updateLastLogin = async (
   id: UserDocument["_id"],
-  loggedInAt: Date
+  loggedInAt: Date,
+  verifiedEmailAt?: Date
 ): Promise<void> => {
   await getUsersCollection().updateOne(
     { _id: id },
@@ -62,6 +62,7 @@ export const updateLastLogin = async (
       $set: {
         lastLoginAt: loggedInAt,
         updatedAt: loggedInAt,
+        ...(verifiedEmailAt ? { emailVerifiedAt: verifiedEmailAt } : {}),
       },
     }
   );
