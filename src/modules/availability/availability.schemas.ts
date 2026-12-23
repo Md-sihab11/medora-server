@@ -3,7 +3,7 @@ import { z } from "zod";
 const modeSchema = z.enum(["IN_PERSON", "ONLINE"]);
 
 export const createSlotSchema = z.object({
-  clinicId: z.string().regex(/^[a-f\\d]{24}$/i),
+  clinicId: z.string().regex(/^[a-f\d]{24}$/i),
   startAt: z.iso.datetime(),
   endAt: z.iso.datetime(),
   consultationFee: z.number().finite().min(0).max(100000).optional(),
