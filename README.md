@@ -1,238 +1,59 @@
+# Medora Server
 
-# Medora Backend
+Express 5 + TypeScript + MongoDB backend for **Medora**, a role-based specialist booking and telehealth platform.
 
-Medora is a modular-monolith healthcare and telemedicine API built with Express 5, TypeScript, and the MongoDB Native Driver.
+## Live application
+- Frontend: https://medora-client-one.vercel.app
+- Backend: https://medora-server-b7vc.onrender.com
+- Health: https://medora-server-b7vc.onrender.com/health
 
-## Technology Stack
+## Assignment demo credentials
 
-- Node.js and Express 5
-- TypeScript with NodeNext / ESM
-- MongoDB Native Driver
-- Zod request validation
-- JWT authentication using HttpOnly cookies
-- bcryptjs password hashing
-- Stripe-hosted Checkout
-- Google GenAI for optional AI-assisted symptom navigation
+| Role | Email | Password | Provision |
+|---|---|---|---|
+| Admin | `admin@caresync.com` | `Admin@1234` | Configure `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, run `npm run admin:seed` |
+| Doctor | `demo.arif.cardiology@medora.test` | `Demo@1234` | Run `npm run demo:seed` |
+| Patient | `demo.patient@medora.test` | `Demo@1234` | Run `npm run demo:patient` |
 
-## Local Development Setup
+These are test-only accounts. The seeders do not overwrite an existing Admin or Patient password. Confirm the accounts have been seeded in the database connected to the evaluation deployment. Never use demo accounts in production.
 
-### Requirements
+The Doctor seeder creates ten approved sample specialists and future slots. It requires at least one active clinic; add HTTPS images to demo-created departments where needed.
 
-- Node.js
-- MongoDB database
-- npm
+## Features
+- JWT HttpOnly cookie auth, Patient/Doctor/Admin roles, role-aware auth and Google OAuth.
+- Doctor applications with licence/certificate evidence and Admin verification.
+- Compound specialist search, filtering, sorting and pagination.
+- Availability slots with per-slot fee/mode, overlap lock, edits and atomic booking.
+- Appointment check-in, In Progress/Completed/Cancelled, attendance, history and consultation notes.
+- Stripe Checkout, signed webhook, payment history and verified PDF receipt data.
+- Admin users/catalogue/transactions/analytics/support/contact inbox.
+- Doctor-specific revenue/rating analytics, AI triage and specialist matching.
+- Patient saved-specialist wishlist and public contact enquiries.
 
-### Installation
+## Tech stack
+Node.js 24, Express 5, TypeScript ESM, MongoDB Native Driver, Zod, JWT, bcryptjs, Stripe, Google GenAI, ImgBB, Helmet and CORS.
 
-```bash
-npm install
-```
+## Local setup
+1. Install: `npm ci`.
+2. Copy `.env.example` to `.env`. Set `MONGODB_URI`, `DB_NAME`, a unique `JWT_SECRET` (32+ characters) and `CLIENT_URL=http://localhost:3000`. Add Google, Gemini, ImgBB and Stripe provider keys only when needed.
+3. For a fresh Admin, set `ADMIN_NAME=Medora Admin`, `ADMIN_EMAIL=admin@caresync.com`, `ADMIN_PASSWORD=Admin@1234`, then run `npm run admin:seed`.
+4. Start API: `npm run dev`.
+5. After adding an active clinic, run `npm run demo:seed` and `npm run demo:patient`.
+6. Check `GET /health` for MongoDB connectivity.
 
-Create your environment file:
-
-```bash
-cp .env.example .env
-```
-
-Configure the required environment variables.
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Build the project:
-
-```bash
-npm run build
-```
-
-Run unit tests:
-
-```bash
-npm test
-```
-
-## Environment Variables
-
-### Required
-
-| Variable | Description |
+## Scripts
+| Command | Purpose |
 |---|---|
-| `NODE_ENV` | Application environment |
-| `PORT` | API server port |
-| `MONGODB_URI` | MongoDB connection URI |
-| `DB_NAME` | MongoDB database name |
-| `JWT_SECRET` | JWT signing secret, minimum 32 characters |
-| `JWT_EXPIRES_IN` | JWT expiration |
-| `CLIENT_URL` | Frontend origin |
+| `npm run dev` | Development server |
+| `npm run build` | TypeScript build |
+| `npm start` | Run compiled API |
+| `npm test` | Domain schema unit tests |
+| `npm run admin:seed` | Provision Admin from environment |
+| `npm run demo:seed` | Seed Doctors and future slots |
+| `npm run demo:patient` | Seed Patient account |
 
-### Optional
+## Documentation
+`docs/REQUIREMENTS.md`, `API_REFERENCE.md`, `ARCHITECTURE.md`, `DB_SCHEMA.md`, `AUTH_FLOW.md`, `PAYMENT_FLOW.md`, `IMPLEMENTATION_STATUS.md`.
 
-| Variable | Description |
-|---|---|
-| `GOOGLE_API_KEY` | Enables Gemini-backed AI triage |
-| `IMGBB_API_KEY` | Enables authenticated image uploads to ImgBB |
-| `STRIPE_SECRET_KEY` | Stripe secret API key |
-| `STRIPE_PUBLISHABLE_KEY` | Optional Stripe publishable key |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
-| `ADMIN_NAME` | Initial Admin name |
-| `ADMIN_EMAIL` | Initial Admin email |
-| `ADMIN_PASSWORD` | Initial Admin password |
-
-Stripe Checkout requires both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
-
-Never commit `.env` or production credentials.
-
-## Admin Account Setup
-
-Configure the Admin environment variables and run:
-
-```bash
-npm run admin:seed
-```
-
-The seed command creates the initial Admin account and refuses to overwrite an existing email.
-
-## Implemented Modules
-
-### Authentication and User Management
-
-- Patient registration and login
-- Logout and current-user retrieval
-- JWT authentication using HttpOnly cookies
-- Role-based authorization
-- Profile retrieval and updates
-- Patient and doctor avatar URLs (HTTPS); doctor avatars cannot be cleared through profile updates
-
-### Departments and Clinics
-
-- Department management with required card images
-- Clinic management with required logo and cover images
-- Active department and clinic discovery
-
-### Doctor Management
-
-- Doctor applications require a professional profile photo and image-complete department/clinics
-- Admin approval and rejection re-checks the doctor profile photo
-- Doctor profile management
-- Public doctor search
-- Department and clinic filters
-- City, consultation fee and experience filters
-- Sorting and pagination
-
-### Image Uploads
-
-- Authenticated image upload endpoint backed by ImgBB
-- JPEG, PNG, WebP and GIF validation
-- 5 MB upload limit
-- Returns original and thumbnail image URLs
-
-### Availability and Appointments
-
-- Doctor availability management
-- Slot creation, update and deletion
-- Slot-overlap protection
-- Appointment booking
-- Appointment status management
-- Availability concurrency protection
-
-### Payments
-
-- Stripe Checkout
-- Payment attempt management
-- Webhook signature verification
-- Payment status tracking
-- Admin payment listing and details
-- Payment-related analytics
-
-### Prescriptions and Reviews
-
-- Doctor prescription creation
-- Patient prescription retrieval
-- Appointment-based review validation
-- Doctor rating aggregation
-
-### AI Features
-
-- Symptom-based specialty navigation
-- Emergency keyword handling
-- AI-assisted doctor matching
-- Rule-based fallback when Gemini is unavailable
-
-AI features provide navigation assistance only. They do not diagnose conditions or prescribe treatment.
-
-### Support System
-
-- Patient and doctor support ticket creation
-- Personal support ticket listing
-- Admin ticket management
-- Ticket status updates and replies
-
-### Admin and Analytics
-
-- User management
-- Appointment listing
-- Payment management
-- Support ticket management
-- Operator analytics
-- Date-range reporting
-
-## API Documentation
-
-- [API Reference](docs/API_REFERENCE.md)
-- [Documentation Index](docs/README.md)
-- [Payment Flow](docs/PAYMENT_FLOW.md)
-- [Implementation Status](docs/IMPLEMENTATION_STATUS.md)
-- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
-- [Database Design](docs/DATABASE_DESIGN.md)
-- [Authentication](docs/AUTHENTICATION.md)
-- [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
-
-## Health Check
-
-```http
-GET /health
-```
-
-Checks API availability and MongoDB connectivity.
-
-## Security
-
-- HttpOnly authentication cookies
-- Role-based access control
-- Server-side ownership validation
-- Zod request validation
-- Helmet security headers
-- CORS configuration
-- Request-origin verification
-- Bounded JSON request bodies
-- Signed Stripe webhook verification
-
-## Known Limitations
-
-- Email verification
-- Password reset
-- Refresh-token rotation
-- Google OAuth
-- Doctor resubmission after rejection
-- Refund processing
-- Doctor payouts
-- Net revenue accounting
-- Geospatial distance-based doctor search
-
-MongoDB-backed integration tests, production payment verification and deployment verification remain separate from schema unit tests.
-
-## Development Workflow
-
-Before finalizing changes:
-
-```bash
-npm test
-npm run build
-```
-
-Then perform API integration checks, database verification and payment-provider test-mode verification.
-
-Do not consider the application production-ready solely because the TypeScript build and schema tests pass.
+## Security and verification
+Never commit `.env`, MongoDB/JWT/Stripe/Google secrets. Admin privileges are seeded server-side only. Payment is finalized by the signed Stripe webhook, not the browser redirect. Receipt data is returned only for a paid appointment owned by the Patient. CI runs dependency install, npm audit, TypeScript build and schema tests. Schema tests are not a replacement for live DB, concurrency, OAuth, Stripe or deployment verification.
