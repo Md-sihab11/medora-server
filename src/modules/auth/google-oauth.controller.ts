@@ -4,6 +4,7 @@ import { AppError } from "../../application/errors/app-error.js";
 import { env } from "../../config/env.js";
 import { AUTH_COOKIE_NAME, authCookieOptions } from "../../config/security.js";
 import { loginOrRegisterGoogleUser } from "./auth.service.js";
+import type { UserRole } from "../users/user.types.js";
 
 const STATE_COOKIE = "medora_google_oauth_state";
 const VERIFIER_COOKIE = "medora_google_oauth_verifier";
@@ -54,10 +55,9 @@ export const startGoogleOAuth = async (
   res: Response
 ): Promise<void> => {
   const mode = req.query.mode === "signup" ? "signup" : "login";
-  const requestedRole =
-    req.query.role === "DOCTOR" || req.query.role === "ADMIN"
-      ? req.query.role
-      : "PATIENT";
+  const queryRole = req.query.role;
+  const requestedRole: UserRole =
+    queryRole === "DOCTOR" || queryRole === "ADMIN" ? queryRole : "PATIENT";
 
   if (requestedRole === "ADMIN") {
     redirectToLogin(res, mode === "signup" ? "admin_signup_disabled" : "admin_google_disabled");
@@ -114,10 +114,9 @@ export const googleCallback = async (
     typeof req.query.error === "string" ? req.query.error : "";
   const cookieState = req.cookies?.[STATE_COOKIE] as string | undefined;
   const verifier = req.cookies?.[VERIFIER_COOKIE] as string | undefined;
-  const requestedRole =
-    req.cookies?.[ROLE_COOKIE] === "DOCTOR" || req.cookies?.[ROLE_COOKIE] === "ADMIN"
-      ? req.cookies[ROLE_COOKIE]
-      : "PATIENT";
+  const cookieRole = req.cookies?.[ROLE_COOKIE] as string | undefined;
+  const requestedRole: UserRole =
+    cookieRole === "DOCTOR" || cookieRole === "ADMIN" ? cookieRole : "PATIENT";
   const mode = req.cookies?.[MODE_COOKIE] === "signup" ? "signup" : "login";
 
   clearOAuthCookies(res);
