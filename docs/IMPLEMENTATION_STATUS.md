@@ -2,7 +2,7 @@
 
 **Project:** Medora Healthcare Platform  
 **Updated:** 2026-12-23  
-**Branch:** `feat/assignment-completion` (PR review)
+**Branch:** `main`
 
 ## Implemented code
 - Express 5 / TypeScript ESM / MongoDB Native Driver / Zod; env validation, Helmet, CORS, origin guard and global errors.
@@ -23,10 +23,10 @@
 |---|---|
 | Backend dependency install | Passed on initial PR CI |
 | Backend `npm audit --audit-level=high` | Passed, 0 vulnerabilities on initial PR CI |
-| Initial backend TypeScript build | Failed because appointment payment-status export was omitted in repository rewrite |
-| Missing payment-status export | Restored in follow-up commit; new CI run required |
-| Initial backend schema tests | Skipped because build failed |
-| Frontend TypeScript / Vercel Preview build | Not yet verified |
+| Latest backend TypeScript build | Passed on main commit `887595e` |
+| Appointment index migration | Legacy MongoDB index conflict fix merged in PR #15 |
+| Latest backend schema tests | Passed in CI run `51275842580` |
+| Frontend TypeScript / Vercel Preview build | Passed on PR #12 commit `3c13a2e`; deployment reached READY |
 | Live MongoDB / booking concurrency | Not verified in deployed DB |
 | Stripe webhook, Google OAuth, Gemini and ImgBB | Provider configuration/end-to-end not verified |
 | Render/Vercel route-refresh sweep | Not completed for new PR code |
