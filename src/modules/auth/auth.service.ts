@@ -163,6 +163,16 @@ export const loginOrRegisterGoogleUser = async (
   }
 
   if (!user) throw new AppError(500, "Could not create or retrieve the Google account");
+
+  // Re-check after the insert path in case a concurrent signup won the email race.
+  const finalRoleMatches =
+    intent.mode === "login"
+      ? user.role === intent.role
+      : intent.role === "DOCTOR"
+        ? user.role === "DOCTOR" || user.role === "PATIENT"
+        : intent.role === "PATIENT" && user.role === "PATIENT";
+  if (!finalRoleMatches) throw new AppError(403, roleMismatchMessage(user.role));
+
   if (user.accountStatus !== ACCOUNT_STATUSES.ACTIVE) {
     throw new AppError(403, "This account is suspended");
   }
