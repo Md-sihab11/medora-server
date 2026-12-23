@@ -17,6 +17,8 @@ export interface DoctorDocument {
   consultationFee: number;
   bio: string;
   licenseNumber: string;
+  licenseDocumentUrl?: string | null;
+  licenseDocumentName?: string | null;
   verificationStatus: DoctorStatus;
   verificationNote: string | null;
   createdAt: Date;

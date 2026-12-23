@@ -75,6 +75,8 @@ export const createDoctorSlot = asyncHandler(
           clinicId,
           startAt,
           endAt,
+          consultationFee: req.body.consultationFee ?? doctor.consultationFee,
+          mode: req.body.mode ?? "IN_PERSON",
           status: "AVAILABLE",
           createdAt: now,
           updatedAt: now,
@@ -99,6 +101,8 @@ export const createDoctorSlot = asyncHandler(
         startAt: slot.startAt,
         endAt: slot.endAt,
         status: slot.status,
+        consultationFee: slot.consultationFee ?? doctor.consultationFee,
+        mode: slot.mode ?? "IN_PERSON",
       },
     });
   }
@@ -185,6 +189,8 @@ export const searchAvailableSlots = asyncHandler(
         clinicId: slot.clinicId.toString(),
         startAt: slot.startAt,
         endAt: slot.endAt,
+        consultationFee: slot.consultationFee ?? null,
+        mode: slot.mode ?? "IN_PERSON",
       })),
     });
   }
@@ -208,6 +214,8 @@ export const updateDoctorSlot = asyncHandler(
     const body = req.body as {
       startAt?: string;
       endAt?: string;
+      consultationFee?: number;
+      mode?: "IN_PERSON" | "ONLINE";
     };
 
     const result = await withDoctorAvailabilityLock(
@@ -261,6 +269,8 @@ export const updateDoctorSlot = asyncHandler(
         return updateSlot(slotId, doctor._id, {
           startAt,
           endAt,
+          ...(body.consultationFee !== undefined ? { consultationFee: body.consultationFee } : {}),
+          ...(body.mode ? { mode: body.mode } : {}),
         });
       }
     );
@@ -305,10 +315,12 @@ export const removeDoctorSlot = asyncHandler(
 
     const doctor = await ensureApprovedDoctor(req.currentUser.id);
 
-    const removed = await deleteAvailableSlot(
-      new ObjectId(slotParam),
-      doctor._id
+    const result = await withDoctorAvailabilityLock(
+      doctor._id,
+      async () => deleteAvailableSlot(new ObjectId(slotParam), doctor._id)
     );
+    if (!result.acquired) throw new AppError(409, "Doctor availability is being updated. Please try again");
+    const removed = result.value;
 
     if (!removed) {
       throw new AppError(404, "Future available slot not found");
