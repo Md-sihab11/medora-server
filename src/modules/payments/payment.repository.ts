@@ -128,7 +128,7 @@ export const updatePaymentCheckoutSession = async (
   paymentId: ObjectId,
   attemptId: string,
   sessionId: string,
-  checkoutUrl: string
+  checkoutUrl: string | null
 ): Promise<boolean> => {
   const result = await collection().updateOne(
     {
