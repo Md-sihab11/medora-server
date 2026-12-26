@@ -10,6 +10,8 @@ import { getSlotsCollection } from "../availability/availability.repository.js";
 import { findDoctorById } from "../doctors/doctor.repository.js";
 import { getUsersCollection } from "../users/user.repository.js";
 import type { AppointmentDocument } from "./appointment.types.js";
+import { findPaymentsByAppointmentIds } from "../payments/payment.repository.js";
+import { reconcilePendingStripePayment } from "../payments/payment.service.js";
 import {
   findAppointmentById,
   insertAppointment,
@@ -74,9 +76,24 @@ export const bookAppointment = asyncHandler(async (req: Request, res: Response) 
 export const getMyAppointments = asyncHandler(async (req: Request, res: Response) => {
   if (!req.currentUser) throw new AppError(401, "Authentication required");
   const isDoctor = req.currentUser.role === "DOCTOR";
-  const records = isDoctor
+  let records = isDoctor
     ? await listDoctorAppointments((await ensureApprovedDoctor(req.currentUser.id))._id)
     : await listPatientAppointments(new ObjectId(req.currentUser.id));
+
+  // Keep Patient and Doctor appointment dashboards aligned with Stripe even if
+  // a webhook is delayed. The service throttles provider checks per payment.
+  const paymentRecords = await findPaymentsByAppointmentIds(
+    records.map((appointment) => appointment._id)
+  );
+  const pendingPayments = paymentRecords.filter(
+    (payment) => payment.status === "PENDING" && payment.stripeCheckoutSessionId
+  );
+  if (pendingPayments.length > 0) {
+    await Promise.all(pendingPayments.map(reconcilePendingStripePayment));
+    records = isDoctor
+      ? await listDoctorAppointments((await ensureApprovedDoctor(req.currentUser.id))._id)
+      : await listPatientAppointments(new ObjectId(req.currentUser.id));
+  }
 
   const patientIds = [...new Map(records.map((item) => [item.patientId.toString(), item.patientId])).values()];
   const patients = patientIds.length

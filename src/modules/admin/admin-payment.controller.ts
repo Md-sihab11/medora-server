@@ -7,6 +7,7 @@ import { asyncHandler } from "../../lib/async-handler.js";
 import { sendResponse } from "../../lib/api-response.js";
 import { getRouteParam } from "../../lib/helpers.js";
 import type { PaymentDocument, PaymentStatus } from "../payments/payment.types.js";
+import { reconcilePendingStripePayment } from "../payments/payment.service.js";
 
 const getQueryString = (
   value: unknown
@@ -117,6 +118,18 @@ export const listAdminPayments = asyncHandler(
     }
 
     const payments = getDatabase().collection<PaymentDocument>("payments");
+
+    // Reconcile outstanding Stripe sessions before returning the admin ledger.
+    // This makes the admin page accurate even if Stripe's webhook was delayed.
+    const pendingFilter: Filter<PaymentDocument> = { ...filter, status: "PENDING" };
+    const pendingPayments = await payments
+      .find(pendingFilter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(100)
+      .toArray();
+    if (pendingPayments.length > 0) {
+      await Promise.all(pendingPayments.map(reconcilePendingStripePayment));
+    }
 
     const [records, total] = await Promise.all([
       payments
