@@ -412,33 +412,34 @@ export const getAppointmentPaymentStatus = asyncHandler(
     }
 
     let payment = await findPaymentByAppointmentId(appointmentObjectId);
-    if (
-      payment?.status === "PENDING" &&
-      payment.stripeCheckoutSessionId &&
-      await claimStripeStatusCheck(
-        payment._id,
-        new Date(),
-        STRIPE_STATUS_CHECK_INTERVAL_MS
-      )
-    ) {
-      try {
-        const session = await getStripeClient().checkout.sessions.retrieve(
-          payment.stripeCheckoutSessionId
-        );
-        await syncStoredStripeSession(payment, session);
-        if (payment.status === "PENDING") {
+    if (payment?.status === "PENDING") {
+      const pendingSessionId = payment.stripeCheckoutSessionId;
+      if (
+        pendingSessionId &&
+        await claimStripeStatusCheck(
+          payment._id,
+          new Date(),
+          STRIPE_STATUS_CHECK_INTERVAL_MS
+        )
+      ) {
+        const pendingPayment = payment;
+        try {
+          const session = await getStripeClient().checkout.sessions.retrieve(
+            pendingSessionId
+          );
+          await syncStoredStripeSession(pendingPayment, session);
           await saveStripeCheckoutUrl(
-            payment._id,
+            pendingPayment._id,
             session.id,
             session.status === "open" ? session.url : null
           );
+        } catch (error) {
+          // Keep the locally recorded state. Stripe webhooks can still complete
+          // the transition, and the next throttled status check can retry.
+          console.error("Stripe payment reconciliation failed:", error);
         }
-      } catch (error) {
-        // Keep the locally recorded state. Stripe webhooks can still complete
-        // the transition, and the next throttled status check can retry.
-        console.error("Stripe payment reconciliation failed:", error);
+        payment = await findPaymentByAppointmentId(appointmentObjectId);
       }
-      payment = await findPaymentByAppointmentId(appointmentObjectId);
     }
 
     const paymentStatus = payment
