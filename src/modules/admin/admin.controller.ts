@@ -9,6 +9,8 @@ import { findDoctorByUserId } from "../doctors/doctor.repository.js";
 import { getDatabase } from "../../config/database.js";
 import type { AppointmentDocument } from "../appointments/appointment.types.js";
 import type { UserDocument } from "../users/user.types.js";
+import { findPaymentsByAppointmentIds } from "../payments/payment.repository.js";
+import { reconcilePendingStripePayment } from "../payments/payment.service.js";
 
 export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   const page = Math.max(1, Number(req.query.page) || 1);
@@ -44,10 +46,29 @@ export const listAppointments = asyncHandler(async (req: Request, res: Response)
   const filter: Filter<AppointmentDocument> = {};
   if (status) filter.status = status as AppointmentDocument["status"];
   const appointments = getDatabase().collection<AppointmentDocument>("appointments");
-  const [records, total] = await Promise.all([
-    appointments.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
-    appointments.countDocuments(filter),
-  ]);
+  let records = await appointments
+    .find(filter)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .toArray();
+  const total = await appointments.countDocuments(filter);
+
+  const paymentRecords = await findPaymentsByAppointmentIds(
+    records.map((appointment) => appointment._id)
+  );
+  const pendingPayments = paymentRecords.filter(
+    (payment) => payment.status === "PENDING" && payment.stripeCheckoutSessionId
+  );
+  if (pendingPayments.length > 0) {
+    await Promise.all(pendingPayments.map(reconcilePendingStripePayment));
+    records = await appointments
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray();
+  }
   sendResponse(res, 200, {
     success: true,
     message: "Appointments retrieved for administration",
