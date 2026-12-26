@@ -18,6 +18,7 @@ import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { getDepartmentsCollection } from "../departments/department.repository.js";
 import {
   attachWebhookCheckoutSession,
+  claimStripeStatusCheck,
   findPaymentByAppointmentId,
   findPaymentByIdAndAttemptId,
   findPaymentBySessionId,
@@ -26,6 +27,7 @@ import {
   markUnstartedPaymentAttemptFailed,
   preparePaymentForRetry,
   updatePaymentCheckoutSession,
+  saveStripeCheckoutUrl,
   updatePaymentStatus,
 } from "./payment.repository.js";
 import type { PaymentDocument } from "./payment.types.js";
@@ -42,6 +44,84 @@ const toPaymentIntentId = (
   typeof paymentIntent === "string"
     ? paymentIntent
     : paymentIntent?.id ?? null;
+
+const STRIPE_STATUS_CHECK_INTERVAL_MS = 10_000;
+
+const syncStoredStripeSession = async (
+  payment: PaymentDocument,
+  session: Stripe.Checkout.Session
+): Promise<"PENDING" | "SUCCEEDED" | "FAILED" | "IGNORED"> => {
+  const metadata = session.metadata ?? {};
+  if (
+    session.id !== payment.stripeCheckoutSessionId ||
+    metadata.paymentId !== payment._id.toString() ||
+    metadata.appointmentId !== payment.appointmentId.toString() ||
+    metadata.patientId !== payment.patientId.toString() ||
+    (payment.stripeAttemptId && metadata.attemptId !== payment.stripeAttemptId)
+  ) {
+    console.error("Stripe session does not match the stored Medora payment", {
+      paymentId: payment._id.toString(),
+      sessionId: session.id,
+    });
+    return "IGNORED";
+  }
+
+  let nextStatus: "SUCCEEDED" | "FAILED" | null = null;
+  if (session.payment_status === "paid") {
+    const expectedAmount = Math.round(payment.amount * 100);
+    const receivedCurrency = session.currency?.toLowerCase();
+    if (
+      receivedCurrency !== payment.currency ||
+      session.amount_total !== expectedAmount
+    ) {
+      console.error("Stripe payment amount or currency mismatch", {
+        paymentId: payment._id.toString(),
+        sessionId: session.id,
+        expectedAmount,
+        receivedAmount: session.amount_total,
+        expectedCurrency: payment.currency,
+        receivedCurrency,
+      });
+      return "IGNORED";
+    }
+    nextStatus = "SUCCEEDED";
+  } else if (session.status === "expired") {
+    nextStatus = "FAILED";
+  }
+
+  if (!nextStatus) return "PENDING";
+
+  await updatePaymentStatus(
+    session.id,
+    nextStatus,
+    toPaymentIntentId(session.payment_intent)
+  );
+  const latestPayment = await findPaymentBySessionId(session.id);
+
+  if (latestPayment?.status === "SUCCEEDED") {
+    const updated = await updateAppointmentPaymentStatus(
+      latestPayment.appointmentId,
+      "PAID"
+    );
+    if (!updated) {
+      console.error("Successful Stripe payment could not update its appointment", {
+        paymentId: latestPayment._id.toString(),
+        appointmentId: latestPayment.appointmentId.toString(),
+      });
+    }
+    return "SUCCEEDED";
+  }
+
+  if (latestPayment?.status === "FAILED") {
+    await updateAppointmentPaymentStatus(
+      latestPayment.appointmentId,
+      "FAILED"
+    );
+    return "FAILED";
+  }
+
+  return "PENDING";
+};
 
 export const createCheckoutSession = asyncHandler(
   async (req: Request, res: Response) => {
@@ -278,7 +358,8 @@ export const createCheckoutSession = asyncHandler(
     const saved = await updatePaymentCheckoutSession(
       payment._id,
       attemptId,
-      session.id
+      session.id,
+      session.url
     );
 
     if (!saved) {
@@ -313,23 +394,48 @@ export const getAppointmentPaymentStatus = asyncHandler(
     }
 
     const appointmentId = getRouteParam(req.params.appointmentId);
-
     if (!appointmentId || !ObjectId.isValid(appointmentId)) {
       throw new AppError(400, "Invalid appointment ID");
     }
 
     const appointmentObjectId = new ObjectId(appointmentId);
     const appointment = await findAppointmentById(appointmentObjectId);
-
-    if (!appointment) {
-      throw new AppError(404, "Appointment not found");
-    }
+    if (!appointment) throw new AppError(404, "Appointment not found");
 
     if (!appointment.patientId.equals(new ObjectId(req.currentUser.id))) {
       throw new AppError(403, "You cannot view this payment");
     }
 
-    const payment = await findPaymentByAppointmentId(appointmentObjectId);
+    let payment = await findPaymentByAppointmentId(appointmentObjectId);
+    if (
+      payment?.status === "PENDING" &&
+      payment.stripeCheckoutSessionId &&
+      await claimStripeStatusCheck(
+        payment._id,
+        new Date(),
+        STRIPE_STATUS_CHECK_INTERVAL_MS
+      )
+    ) {
+      try {
+        const session = await getStripeClient().checkout.sessions.retrieve(
+          payment.stripeCheckoutSessionId
+        );
+        await syncStoredStripeSession(payment, session);
+        if (
+          session.status === "open" &&
+          session.url &&
+          payment.status === "PENDING"
+        ) {
+          await saveStripeCheckoutUrl(payment._id, session.id, session.url);
+        }
+      } catch (error) {
+        // Keep the locally recorded state. Stripe webhooks can still complete
+        // the transition, and the next throttled status check can retry.
+        console.error("Stripe payment reconciliation failed:", error);
+      }
+      payment = await findPaymentByAppointmentId(appointmentObjectId);
+    }
+
     const paymentStatus = payment
       ? payment.status === "SUCCEEDED"
         ? "PAID"
@@ -350,12 +456,116 @@ export const getAppointmentPaymentStatus = asyncHandler(
               paymentId: payment._id.toString(),
               transactionId:
                 payment.stripePaymentIntentId ?? payment.stripeCheckoutSessionId ?? null,
+              checkoutUrl:
+                payment.status === "PENDING"
+                  ? payment.stripeCheckoutUrl ?? null
+                  : null,
               amount: payment.amount,
               currency: payment.currency,
               paidAt: payment.paidAt,
               createdAt: payment.createdAt,
             }
           : null,
+      },
+    });
+  }
+);
+
+export const cancelAppointmentPaymentCheckout = asyncHandler(
+  async (req: Request, res: Response) => {
+    if (!req.currentUser) {
+      throw new AppError(401, "Authentication required");
+    }
+
+    const appointmentId = getRouteParam(req.params.appointmentId);
+    if (!appointmentId || !ObjectId.isValid(appointmentId)) {
+      throw new AppError(400, "Invalid appointment ID");
+    }
+
+    const appointmentObjectId = new ObjectId(appointmentId);
+    const appointment = await findAppointmentById(appointmentObjectId);
+    if (!appointment) throw new AppError(404, "Appointment not found");
+    if (!appointment.patientId.equals(new ObjectId(req.currentUser.id))) {
+      throw new AppError(403, "You cannot cancel this payment checkout");
+    }
+
+    let payment = await findPaymentByAppointmentId(appointmentObjectId);
+    if (!payment || payment.status !== "PENDING") {
+      sendResponse(res, 200, {
+        success: true,
+        message: "Payment is already in a final state",
+        data: {
+          appointmentId: appointment._id.toString(),
+          appointmentStatus: appointment.status,
+          paymentStatus: payment?.status === "SUCCEEDED"
+            ? "PAID"
+            : payment?.status ?? "NOT_STARTED",
+        },
+      });
+      return;
+    }
+
+    if (!payment.stripeCheckoutSessionId) {
+      sendResponse(res, 200, {
+        success: true,
+        message: "Checkout is still being prepared. Resume checkout from the payment page.",
+        data: {
+          appointmentId: appointment._id.toString(),
+          appointmentStatus: appointment.status,
+          paymentStatus: "PENDING",
+        },
+      });
+      return;
+    }
+
+    const stripe = getStripeClient();
+    let session = await stripe.checkout.sessions.retrieve(
+      payment.stripeCheckoutSessionId
+    );
+
+    await syncStoredStripeSession(payment, session);
+    payment = await findPaymentByAppointmentId(appointmentObjectId);
+    if (!payment || payment.status !== "PENDING") {
+      sendResponse(res, 200, {
+        success: true,
+        message: "Payment status confirmed with Stripe",
+        data: {
+          appointmentId: appointment._id.toString(),
+          appointmentStatus: appointment.status,
+          paymentStatus: payment?.status === "SUCCEEDED"
+            ? "PAID"
+            : payment?.status ?? "NOT_STARTED",
+        },
+      });
+      return;
+    }
+
+    if (session.status === "open" && session.payment_status !== "paid") {
+      try {
+        session = await stripe.checkout.sessions.expire(session.id);
+      } catch (error) {
+        // A payment may have completed just as the patient cancelled. Retrieve
+        // again and trust Stripe's final state rather than assuming cancellation.
+        session = await stripe.checkout.sessions.retrieve(session.id);
+      }
+      await syncStoredStripeSession(payment, session);
+      payment = await findPaymentByAppointmentId(appointmentObjectId);
+    }
+
+    sendResponse(res, 200, {
+      success: true,
+      message:
+        payment?.status === "SUCCEEDED"
+          ? "Payment was completed before checkout could be closed"
+          : payment?.status === "FAILED"
+            ? "Unpaid checkout was closed successfully"
+            : "Stripe is still processing this payment. Do not start another payment.",
+      data: {
+        appointmentId: appointment._id.toString(),
+        appointmentStatus: appointment.status,
+        paymentStatus: payment?.status === "SUCCEEDED"
+          ? "PAID"
+          : payment?.status ?? "PENDING",
       },
     });
   }
