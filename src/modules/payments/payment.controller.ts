@@ -89,7 +89,12 @@ const syncStoredStripeSession = async (
     nextStatus = "FAILED";
   }
 
-  if (!nextStatus) return "PENDING";
+  if (!nextStatus) {
+    if (session.status !== "open") {
+      await saveStripeCheckoutUrl(payment._id, session.id, null);
+    }
+    return "PENDING";
+  }
 
   await updatePaymentStatus(
     session.id,
@@ -421,12 +426,12 @@ export const getAppointmentPaymentStatus = asyncHandler(
           payment.stripeCheckoutSessionId
         );
         await syncStoredStripeSession(payment, session);
-        if (
-          session.status === "open" &&
-          session.url &&
-          payment.status === "PENDING"
-        ) {
-          await saveStripeCheckoutUrl(payment._id, session.id, session.url);
+        if (payment.status === "PENDING") {
+          await saveStripeCheckoutUrl(
+            payment._id,
+            session.id,
+            session.status === "open" ? session.url : null
+          );
         }
       } catch (error) {
         // Keep the locally recorded state. Stripe webhooks can still complete
