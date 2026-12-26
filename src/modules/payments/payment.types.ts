@@ -12,7 +12,7 @@ export interface PaymentDocument {
   stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
   stripeCheckoutUrl?: string | null;
-  stripeLastCheckedAt?: Date;
+  stripeLastCheckedAt?: Date | null;
   stripePaymentIntentId: string | null;
   createdAt: Date;
   updatedAt: Date;
