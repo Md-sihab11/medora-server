@@ -523,7 +523,10 @@ export const cancelAppointmentPaymentCheckout = asyncHandler(
       payment.stripeCheckoutSessionId
     );
 
-    await syncStoredStripeSession(payment, session);
+    const initialSync = await syncStoredStripeSession(payment, session);
+    if (initialSync === "IGNORED") {
+      throw new AppError(409, "Stripe Checkout session does not match this payment");
+    }
     payment = await findPaymentByAppointmentId(appointmentObjectId);
     if (!payment || payment.status !== "PENDING") {
       sendResponse(res, 200, {
@@ -543,7 +546,7 @@ export const cancelAppointmentPaymentCheckout = asyncHandler(
     if (session.status === "open" && session.payment_status !== "paid") {
       try {
         session = await stripe.checkout.sessions.expire(session.id);
-      } catch (error) {
+      } catch {
         // A payment may have completed just as the patient cancelled. Retrieve
         // again and trust Stripe's final state rather than assuming cancellation.
         session = await stripe.checkout.sessions.retrieve(session.id);
