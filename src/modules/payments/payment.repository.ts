@@ -90,6 +90,8 @@ export const preparePaymentForRetry = async (
         status: "PENDING",
         stripeAttemptId: attemptId,
         stripeCheckoutSessionId: null,
+        stripeCheckoutUrl: null,
+        stripeLastCheckedAt: null,
         stripePaymentIntentId: null,
         paidAt: null,
         updatedAt: new Date(),
@@ -125,7 +127,8 @@ export const markUnstartedPaymentAttemptFailed = async (
 export const updatePaymentCheckoutSession = async (
   paymentId: ObjectId,
   attemptId: string,
-  sessionId: string
+  sessionId: string,
+  checkoutUrl: string | null
 ): Promise<boolean> => {
   const result = await collection().updateOne(
     {
@@ -140,6 +143,7 @@ export const updatePaymentCheckoutSession = async (
     {
       $set: {
         stripeCheckoutSessionId: sessionId,
+        stripeCheckoutUrl: checkoutUrl,
         updatedAt: new Date(),
       },
     }
@@ -174,6 +178,50 @@ export const attachWebhookCheckoutSession = async (
   return result.matchedCount === 1;
 };
 
+/**
+ * Claim a provider reconciliation check without changing the payment business
+ * updatedAt timestamp. This avoids querying Stripe on every dashboard poll.
+ */
+export const claimStripeStatusCheck = async (
+  paymentId: ObjectId,
+  checkedAt: Date,
+  intervalMs: number
+): Promise<boolean> => {
+  const staleBefore = new Date(checkedAt.getTime() - intervalMs);
+  const result = await collection().updateOne(
+    {
+      _id: paymentId,
+      status: "PENDING",
+      stripeCheckoutSessionId: { $type: "string" },
+      $or: [
+        { stripeLastCheckedAt: { $exists: false } },
+        { stripeLastCheckedAt: null },
+        { stripeLastCheckedAt: { $lt: staleBefore } },
+      ],
+    },
+    { $set: { stripeLastCheckedAt: checkedAt } }
+  );
+
+  return result.modifiedCount === 1;
+};
+
+export const saveStripeCheckoutUrl = async (
+  paymentId: ObjectId,
+  sessionId: string,
+  checkoutUrl: string | null
+): Promise<boolean> => {
+  const result = await collection().updateOne(
+    {
+      _id: paymentId,
+      stripeCheckoutSessionId: sessionId,
+      status: "PENDING",
+    },
+    { $set: { stripeCheckoutUrl: checkoutUrl } }
+  );
+
+  return result.matchedCount === 1;
+};
+
 export const updatePaymentStatus = async (
   sessionId: string,
   status: "SUCCEEDED" | "FAILED",
@@ -194,6 +242,7 @@ export const updatePaymentStatus = async (
           ? { stripePaymentIntentId: paymentIntentId }
           : {}),
         paidAt: status === "SUCCEEDED" ? new Date() : null,
+        stripeCheckoutUrl: null,
         updatedAt: new Date(),
       },
     }

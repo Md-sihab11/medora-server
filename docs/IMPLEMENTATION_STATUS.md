@@ -33,8 +33,8 @@
 
 ## Known limitations
 - Online mode records consultation type but does not create a video meeting room or integrate live conferencing.
-- `BOOKED` is displayed to the user as Confirmed; later states are `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
-- Receipts require signed-webhook-confirmed payment success.
+- `BOOKED` means the slot is reserved; later appointment states are `IN_PROGRESS`, `COMPLETED` and `CANCELLED`. There is no separate Admin appointment-approval workflow.
+- Receipts require server-verified payment success, confirmed by the signed webhook or a reconciled Stripe Checkout Session.
 - Receipt PDF is generated client-side from verified backend receipt data.
 - Patient history is limited to Medora completed visit reasons/notes, not external hospital records.
 - Contact replies are saved to Admin inbox; outbound email is not configured.

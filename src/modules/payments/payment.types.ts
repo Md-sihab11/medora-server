@@ -11,6 +11,8 @@ export interface PaymentDocument {
   status: PaymentStatus;
   stripeAttemptId?: string;
   stripeCheckoutSessionId: string | null;
+  stripeCheckoutUrl?: string | null;
+  stripeLastCheckedAt?: Date | null;
   stripePaymentIntentId: string | null;
   createdAt: Date;
   updatedAt: Date;

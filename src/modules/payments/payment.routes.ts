@@ -9,6 +9,7 @@ import {
   createCheckoutSession,
   handleStripeWebhook,
   getAppointmentPaymentStatus,
+  cancelAppointmentPaymentCheckout,
   getAppointmentPaymentReceipt
 } from "./payment.controller.js";
 
@@ -30,6 +31,11 @@ router.post(
   createCheckoutSession
 );
 // Patient payment status and downloadable receipt data
+router.post(
+  "/appointment/:appointmentId/cancel",
+  authorize("PATIENT"),
+  cancelAppointmentPaymentCheckout
+);
 router.get(
   "/appointment/:appointmentId/receipt",
   authorize("PATIENT"),
