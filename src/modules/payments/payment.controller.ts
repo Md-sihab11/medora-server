@@ -18,7 +18,6 @@ import { getClinicsCollection } from "../clinics/clinic.repository.js";
 import { getDepartmentsCollection } from "../departments/department.repository.js";
 import {
   attachWebhookCheckoutSession,
-  claimStripeStatusCheck,
   findPaymentByAppointmentId,
   findPaymentByIdAndAttemptId,
   findPaymentBySessionId,
@@ -27,106 +26,19 @@ import {
   markUnstartedPaymentAttemptFailed,
   preparePaymentForRetry,
   updatePaymentCheckoutSession,
-  saveStripeCheckoutUrl,
   updatePaymentStatus,
 } from "./payment.repository.js";
 import type { PaymentDocument } from "./payment.types.js";
+import {
+  reconcilePendingStripePayment,
+  syncStoredStripeSession,
+} from "./payment.service.js";
 
 const isDuplicateKeyError = (error: unknown): boolean =>
   typeof error === "object" &&
   error !== null &&
   "code" in error &&
   error.code === 11000;
-
-const toPaymentIntentId = (
-  paymentIntent: string | Stripe.PaymentIntent | null
-): string | null =>
-  typeof paymentIntent === "string"
-    ? paymentIntent
-    : paymentIntent?.id ?? null;
-
-const STRIPE_STATUS_CHECK_INTERVAL_MS = 10_000;
-
-const syncStoredStripeSession = async (
-  payment: PaymentDocument,
-  session: Stripe.Checkout.Session
-): Promise<"PENDING" | "SUCCEEDED" | "FAILED" | "IGNORED"> => {
-  const metadata = session.metadata ?? {};
-  if (
-    session.id !== payment.stripeCheckoutSessionId ||
-    metadata.paymentId !== payment._id.toString() ||
-    metadata.appointmentId !== payment.appointmentId.toString() ||
-    metadata.patientId !== payment.patientId.toString() ||
-    (payment.stripeAttemptId && metadata.attemptId !== payment.stripeAttemptId)
-  ) {
-    console.error("Stripe session does not match the stored Medora payment", {
-      paymentId: payment._id.toString(),
-      sessionId: session.id,
-    });
-    return "IGNORED";
-  }
-
-  let nextStatus: "SUCCEEDED" | "FAILED" | null = null;
-  if (session.payment_status === "paid") {
-    const expectedAmount = Math.round(payment.amount * 100);
-    const receivedCurrency = session.currency?.toLowerCase();
-    if (
-      receivedCurrency !== payment.currency ||
-      session.amount_total !== expectedAmount
-    ) {
-      console.error("Stripe payment amount or currency mismatch", {
-        paymentId: payment._id.toString(),
-        sessionId: session.id,
-        expectedAmount,
-        receivedAmount: session.amount_total,
-        expectedCurrency: payment.currency,
-        receivedCurrency,
-      });
-      return "IGNORED";
-    }
-    nextStatus = "SUCCEEDED";
-  } else if (session.status === "expired") {
-    nextStatus = "FAILED";
-  }
-
-  if (!nextStatus) {
-    if (session.status !== "open") {
-      await saveStripeCheckoutUrl(payment._id, session.id, null);
-    }
-    return "PENDING";
-  }
-
-  await updatePaymentStatus(
-    session.id,
-    nextStatus,
-    toPaymentIntentId(session.payment_intent)
-  );
-  const latestPayment = await findPaymentBySessionId(session.id);
-
-  if (latestPayment?.status === "SUCCEEDED") {
-    const updated = await updateAppointmentPaymentStatus(
-      latestPayment.appointmentId,
-      "PAID"
-    );
-    if (!updated) {
-      console.error("Successful Stripe payment could not update its appointment", {
-        paymentId: latestPayment._id.toString(),
-        appointmentId: latestPayment.appointmentId.toString(),
-      });
-    }
-    return "SUCCEEDED";
-  }
-
-  if (latestPayment?.status === "FAILED") {
-    await updateAppointmentPaymentStatus(
-      latestPayment.appointmentId,
-      "FAILED"
-    );
-    return "FAILED";
-  }
-
-  return "PENDING";
-};
 
 export const createCheckoutSession = asyncHandler(
   async (req: Request, res: Response) => {
@@ -413,33 +325,7 @@ export const getAppointmentPaymentStatus = asyncHandler(
 
     let payment = await findPaymentByAppointmentId(appointmentObjectId);
     if (payment?.status === "PENDING") {
-      const pendingSessionId = payment.stripeCheckoutSessionId;
-      if (
-        pendingSessionId &&
-        await claimStripeStatusCheck(
-          payment._id,
-          new Date(),
-          STRIPE_STATUS_CHECK_INTERVAL_MS
-        )
-      ) {
-        const pendingPayment = payment;
-        try {
-          const session = await getStripeClient().checkout.sessions.retrieve(
-            pendingSessionId
-          );
-          await syncStoredStripeSession(pendingPayment, session);
-          await saveStripeCheckoutUrl(
-            pendingPayment._id,
-            session.id,
-            session.status === "open" ? session.url : null
-          );
-        } catch (error) {
-          // Keep the locally recorded state. Stripe webhooks can still complete
-          // the transition, and the next throttled status check can retry.
-          console.error("Stripe payment reconciliation failed:", error);
-        }
-        payment = await findPaymentByAppointmentId(appointmentObjectId);
-      }
+      payment = await reconcilePendingStripePayment(payment);
     }
 
     const paymentStatus = payment
