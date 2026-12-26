@@ -40,6 +40,13 @@ const isDuplicateKeyError = (error: unknown): boolean =>
   "code" in error &&
   error.code === 11000;
 
+const toPaymentIntentId = (
+  paymentIntent: string | Stripe.PaymentIntent | null
+): string | null =>
+  typeof paymentIntent === "string"
+    ? paymentIntent
+    : paymentIntent?.id ?? null;
+
 export const createCheckoutSession = asyncHandler(
   async (req: Request, res: Response) => {
     if (!req.currentUser) {
