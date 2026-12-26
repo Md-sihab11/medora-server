@@ -39,6 +39,13 @@ export const findPaymentByAppointmentId = (
 ): Promise<PaymentDocument | null> =>
   collection().findOne({ appointmentId });
 
+export const findPaymentsByAppointmentIds = (
+  appointmentIds: ObjectId[]
+): Promise<PaymentDocument[]> =>
+  appointmentIds.length
+    ? collection().find({ appointmentId: { $in: appointmentIds } }).toArray()
+    : Promise.resolve([]);
+
 export const findPaymentBySessionId = (
   sessionId: string
 ): Promise<PaymentDocument | null> =>
