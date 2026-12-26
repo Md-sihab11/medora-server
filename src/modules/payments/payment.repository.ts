@@ -208,7 +208,7 @@ export const claimStripeStatusCheck = async (
 export const saveStripeCheckoutUrl = async (
   paymentId: ObjectId,
   sessionId: string,
-  checkoutUrl: string
+  checkoutUrl: string | null
 ): Promise<boolean> => {
   const result = await collection().updateOne(
     {
